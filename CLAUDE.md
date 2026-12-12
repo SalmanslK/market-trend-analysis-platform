@@ -102,5 +102,5 @@ Future prediction matters, so results must be honest, not overfit:
 ## Working with the user
 
 - Explain changes and results in plain words, with effort estimates for proposed work.
-- Branch from `main`, open PRs to `main`, end commits with the co-author line. Don't merge PRs unless asked, and don't
-  delete a base branch before the PR stacked on it is retargeted.
+- Branch from `main`, open PRs to `main`. Don't merge PRs unless asked, and don't delete a base branch before the PR
+  stacked on it is retargeted.

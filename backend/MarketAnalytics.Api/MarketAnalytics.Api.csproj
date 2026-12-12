@@ -20,4 +20,12 @@
     <ProjectReference Include="..\MarketAnalytics.Infrastructure\MarketAnalytics.Infrastructure.csproj" />
   </ItemGroup>
 
+  <!-- The policy rate and inflation files are kept with the research data, so the app and the research read the same
+       figures; they are copied next to the API (EconomyProvider.Folder) -->
+  <ItemGroup>
+    <None Include="..\..\scripts\research\data\sbp-policy-rate.csv" Link="economy\sbp-policy-rate.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\research\data\pakistan-inflation.csv" Link="economy\pakistan-inflation.csv" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="..\..\scripts\research\data\pakistan-inflation-annual.csv" Link="economy\pakistan-inflation-annual.csv" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

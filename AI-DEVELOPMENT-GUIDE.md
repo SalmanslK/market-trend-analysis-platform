@@ -3,7 +3,22 @@
 How this team uses Claude Code day to day. **This file is a map, not a second rulebook**: the rules are
 in [`CLAUDE.md`](CLAUDE.md); if the two disagree, `CLAUDE.md` wins.
 
-<!-- FILL: the team's habits — plan before code, review before a PR, which skills to prefer. -->
+## Habits
+
+One developer works with Claude Code; there is no wider team.
+
+- **Before changing a feature**, read its section in [`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md); a new feature gets
+  a plan first (`/book:plan`, no FSD to quote: the user's request and `TRACKER.md` stand in for it).
+- **Research is pre-registered**: the hypothesis and pass mark are committed before a script runs
+  ([`CLAUDE.md`](CLAUDE.md), *Research discipline*).
+- **Before a pull request**, the commands in [`CLAUDE.md`](CLAUDE.md), *Commands*, are what CI runs on it;
+  `/book:self-review` reviews the branch against the Book's checklist. Pull requests are on GitHub, opened with `gh` or the GitHub site: `book pr` and `/book:peer-review` work with
+  Bitbucket only, and the FSD, Jira, QA and FE-guide skills have nothing to work on here.
+- **After the work**, update [`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md) and [`TRACKER.md`](TRACKER.md) in the same
+  branch, explain the result in plain words with effort estimates for what is proposed next, and leave merging to
+  the user.
+- **The Market brief** in the app and the `pakistan-market-brief` skill (`.claude/skills/`) use Claude Code on the
+  user's plan; keep their writing rules identical (`CloudBriefTests`).
 
 ## Skills
 

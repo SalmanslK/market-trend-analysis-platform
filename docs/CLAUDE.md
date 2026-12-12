@@ -9,11 +9,10 @@ project, imported from `.claude/book/`; this project's own follow them.
 
 ## Requirements (`requirements/`, read-only)
 
-- **The FSD wins every conflict**: [the Book's rule](../.claude/book/rules.md#features).
-- **The FSD and the QA artifacts are live Google documents; our copies
-  are snapshots.** They move without notice, and the BA answers in the FSD Doc's
-  comment threads. A question that looks unanswered may have been answered since the
-  last snapshot — run `/book:check-sources`.
-- **Permissions** come from <!-- FILL: the FSD, or the permissions matrix read from its CSV export - and the plan that holds the catalogue -->.
-- **QA artifacts are not requirements.** A rule found there is a question until the
-  FSD confirms it.
+- **This project has no FSD, no QA artifacts and no client documents** (`requirements/read-me.txt` lists no live source): it is a
+  personal project, and the user's own requests are its requirements. What was agreed, done and decided against is
+  [`TRACKER.md`](../TRACKER.md); how each feature behaves is [`SETUP_CHECKLIST.md`](../SETUP_CHECKLIST.md). Where the
+  Book's rules say "the FSD", read those two and ask the user; nothing is posted as an FSD comment.
+- **Permissions:** none. The app has one user, on their own computer, with no logins or roles
+  ([`system-overview.md`](system-overview.md#users-and-roles)), so there is no permissions matrix or catalogue.
+- **Which document wins** when two disagree: [`open-questions.md`](open-questions.md#which-document-wins).

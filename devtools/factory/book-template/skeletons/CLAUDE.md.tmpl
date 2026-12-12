@@ -1,0 +1,66 @@
+# {{title}}
+
+<!-- FILL: one paragraph — what the product is, its stack, and who uses it. -->
+
+What the product is: [docs/system-overview.md](docs/system-overview.md). How we build and **why each
+rule exists**: [docs/architecture.md](docs/architecture.md).
+
+## How these instructions are organised
+
+**The Book's rules come first, the same in every project**, from `.claude/book/`; they are imported below
+and changed only in the Book (`book upgrade` brings a new version). This file holds this project's own
+rules after them. **{{instruction_count}} more load when you work in their folder — read the one for
+where you are before changing anything there:**
+
+| Folder | Its rules |
+|---|---|
+| `docs/` | [`docs/CLAUDE.md`](docs/CLAUDE.md) — writing docs: current state vs archive, defects, questions, plans |
+| `tests/` | [`tests/CLAUDE.md`](tests/CLAUDE.md) — what a feature must prove |
+{{pack_instruction_rows}}
+A nested `CLAUDE.md` this repository adds later gets a row here, and the number above changes with it.
+
+@.claude/book/rules.md
+{{pack_imports}}
+# This project's own rules
+
+## Layout
+
+| Path | Contains |
+|------|----------|
+| `src/` | All application code. |
+| `tests/` | All test projects. |
+
+<!-- FILL: a row for each other top-level folder, and what must never move. -->
+
+## Branches
+
+Promotion flows one way: work branches → {{protected_list}}. Work branches are cut from `{{base_ref}}`;
+a pull request goes into `{{base_branch}}`.
+
+<!-- FILL: what deploys from where. -->
+
+## Where knowledge lives — this project's documents
+
+The Book's owner tables are in its rules above; a document this project adds has its row here.
+
+| Topic | Owner |
+|---|---|
+<!-- FILL: a row for each document this project adds, or "None yet". -->
+
+## Code rules
+
+<!-- FILL: the two rules of this stack that hold everywhere (a schema change, the environment names). -->
+
+## Building and testing
+
+<!-- FILL: the build and test commands, and how CI runs. -->
+
+## Jira
+
+Jira-tracked work carries the key `{{jira_key}}`: `fix/{{jira_key}}-310-short-slug`.
+
+<!-- FILL: or "No tracker" in place of this section. -->
+
+## Deploying
+
+<!-- FILL: DEV and QA only, through /book:deploy; never UAT or production. -->

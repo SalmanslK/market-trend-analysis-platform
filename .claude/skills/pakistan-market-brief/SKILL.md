@@ -59,3 +59,7 @@ predict it, and that only the "stronger than cash" rule held up. A brief that so
 would mislead them. The historical base rates (how often similar past situations ended higher, the typical result
 and the range) are the honest way to talk about the future, alongside a plain statement that nobody can reliably
 predict markets over weeks or months.
+
+## What next
+
+Answer follow-up questions from the same figures, gathering again only if the user asks for newer ones. The app writes the same brief on demand from its own figures (`ClaudeCodeBriefWriter`).

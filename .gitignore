@@ -161,3 +161,10 @@ secrets.json
 
 # Database backups made by scripts/backup-db.ps1
 backups/
+
+# Local files kept out by the Book
+.claude/settings.local.json
+.claude/worktrees/
+.factory/guard-log.jsonl
+__pycache__/
+*.pyc

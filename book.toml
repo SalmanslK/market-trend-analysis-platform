@@ -1,0 +1,18 @@
+[book]
+name = "MarketAnalytics"
+title = "Market Analytics"
+slug = "market-analytics"
+env_prefix = "MARKET_ANALYTICS_"
+stack = "none"
+mode = "brownfield"
+packs = []
+base_branch = "main"
+protected_branches = ["main"]
+git_host = "github"
+ci_live = true
+owners = []
+jira_site = "none"
+jira_key = ""
+fsd_label = "FSD"
+fsd_link = "none"
+fe_drive_folder_id = ""

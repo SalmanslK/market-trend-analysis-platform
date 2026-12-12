@@ -1,0 +1,90 @@
+# AI-Assisted Development on Market Analytics
+
+How this team uses Claude Code day to day. **This file is a map, not a second rulebook**: the rules are
+in [`CLAUDE.md`](CLAUDE.md); if the two disagree, `CLAUDE.md` wins.
+
+## Habits
+
+One developer works with Claude Code; there is no wider team.
+
+- **Before changing a feature**, read its section in [`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md); a new feature gets
+  a plan first (`/book:plan`, no FSD to quote: the user's request and `TRACKER.md` stand in for it).
+- **Research is pre-registered**: the hypothesis and pass mark are committed before a script runs
+  ([`CLAUDE.md`](CLAUDE.md), *Research discipline*).
+- **Before a pull request**, the commands in [`CLAUDE.md`](CLAUDE.md), *Commands*, are what CI runs on it;
+  `/book:self-review` reviews the branch against the Book's checklist. Pull requests are on GitHub, opened with `gh` or the GitHub site: `book pr` and `/book:peer-review` work with
+  Bitbucket only, and the FSD, Jira, QA and FE-guide skills have nothing to work on here.
+- **After the work**, update [`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md) and [`TRACKER.md`](TRACKER.md) in the same
+  branch, explain the result in plain words with effort estimates for what is proposed next, and leave merging to
+  the user.
+- **The Market brief** in the app and the `pakistan-market-brief` skill (`.claude/skills/`) use Claude Code on the
+  user's plan; keep their writing rules identical (`CloudBriefTests`).
+
+## Skills
+
+Each skill says when to use it in its own description. The Book's own skills come from the book
+plugin (`/book:<name>`), a pack's too: those apply only where `[book] packs` in factory.toml installed the
+pack, and stop elsewhere. `.claude/skills/` holds only this project's own skills, if it has any.
+
+### Which docs skill
+
+| Skill | Compares | Posture |
+|---|---|---|
+| `/book:check-sources` | our snapshots ↔ the client's live documents | "could not check" is a valid result |
+| `/book:check-consistency` | docs ↔ each other | Reports before changing |
+| `/book:check-docs` | docs ↔ code, neither presumed right | Reports before changing |
+| `/book:update-docs` | docs ← code you already trust | Applies changes |
+| `/book:fact-check` | FSD ↔ plan ↔ code ↔ tests | Writes only `docs/Audit/` |
+| `/book:check-permissions` | who may do what: FSD role rules ↔ authorization §2 ↔ code | Writes nothing |
+| `/book:trim` | docs ↔ their own size | Reports before changing |
+| `/book:setup` | the Book ↔ its template | Creates only what is absent; verify is read-only |
+| `/book:plan` | a new plan ← the FSD | Writes the draft; the person approves it |
+| `/book:raise` (`defect` or `question`) | one ledger entry ← a finding | Writes the row; never posts an FSD comment unasked |
+| `/book:write-for` | a short message ← the Book, for one non-engineer | Drafts only; never sends |
+| `/book:upgrade` | the Book ↔ a newer template | Reports, applies on approval |
+| `/book:flow` | which skills a situation needs, in order ← its recipe | Lists the 18 recipes, or walks one; stops at each approval |
+| `/book:check-guides` (fe-guides pack) | the FE guides ↔ the contracts, the source and the ledgers | Reports before changing |
+| `/book:publish-guides` (fe-guides pack) | the FE team's Drive copy ← the merged guides | Updates each Doc in place; never deletes |
+| `/book:release-notes` (fe-guides pack) | a QA build's notes ← what merged since the last | Drafts, writes on approval |
+| `/book:deploy` (deploy pack) | DEV or QA ← a branch, gated and smoke-tested | DEV and QA only; reverts only on the person's answer |
+
+### Old names
+
+The Book's skills and agents are the **book plugin**'s, each called `/book:<name>`, and its command is `book`
+(`python devtools/book.py <command>`). The old names do nothing from v1.5: no stub answers them, and
+`devtools/factory/factory.py` is no command. **If you type an old name, use this instead:**
+
+| Old name | Use instead |
+|---|---|
+| `/requirements-check` | `/book:check-sources` |
+| `/requirements-sync` | `/book:sync-sources` |
+| `/api-contract-draft` | `/book:outline-api` |
+| `/change-impact` | `/book:impact` |
+| `/project-progress` | `/book:progress` |
+| `/review-branch` | `/book:self-review` |
+| `/review-pr` | `/book:peer-review` |
+| `/commit`, `/ship`, `/raise`, `/write-for` | `/book:commit`, `/book:ship`, `/book:raise`, `/book:write-for` |
+| `/fsd-audit` | `/book:fact-check` |
+| `/docs-vs-code` | `/book:check-docs` |
+| `/docs-update-from-code` | `/book:update-docs` |
+| `/docs-consistency` | `/book:check-consistency` |
+| `/docs-trim` | `/book:trim` |
+| `/book-setup`, `/plan-feature`, `/book-upgrade` | `/book:setup`, `/book:plan`, `/book:upgrade` |
+| agent `book-reviewer` | agent `book:reviewer` |
+| `/deploy`, `/deploy-dev-qa` (deploy pack) | `/book:deploy` |
+| `/check-guides`, `/fe-guides-check` (fe-guides pack) | `/book:check-guides` |
+| `/publish-guides`, `/fe-guides-publish` (fe-guides pack) | `/book:publish-guides` |
+| `/release-notes` (fe-guides pack) | `/book:release-notes` |
+| `factory <command>` (`python devtools/factory/factory.py`) | `book <command>` (`python devtools/book.py`) |
+
+The plugin is pinned to a release tag (`ref` in `.claude/settings.json`'s `extraKnownMarketplaces`), so a
+new plugin release reaches the project only through a reviewed change: take one by moving `ref` in a pull
+request. `book verify` refuses an unpinned plugin or one older than the template needs.
+
+**The shared `.claude/settings.json` approves no command** (Book D114): each command a skill runs asks first.
+To stop being asked for one you trust, add it to your own `.claude/settings.local.json` (not committed)
+or `~/.claude/settings.json`, never to the shared file. The guard asks before any change to either.
+
+**Installing the plugin rewrites `.claude/settings.json`.** `claude plugin install book@book-plugins --scope
+project` writes the file back with its keys in another order and no change to what it says, so `git status` shows
+it changed. That is harmless: revert it with `git checkout .claude/settings.json`.

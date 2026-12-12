@@ -26,8 +26,9 @@ env_prefix = "MARKET_ANALYTICS_"
 # The stack and packs `book init` installed: verify, upgrade, the pack checks and the defaults layers read them.
 stack = "none"
 packs = ["github"]
-# Book files this project holds changed, each with its reason, until the Book can scope the check.
+# Book files this project holds changed, each with its reason, until the Book fixes them (see each reason).
 drift_accepted = [
+  { file = ".github/workflows/book.yml", reason = "ai-files and pr-check take the PR number as an argument; the Book's workflow passes --number, which the CLI refuses" },
   { file = "devtools/checks/check-workflow.py", reason = "reads only .github/workflows/book.yml: the project's own ci.yml stays unchanged (owner's decision)" },
   { file = "devtools/factory/test_book.py", reason = "skips the github pack's install test outside the template, like its sibling install tests: it installs from this repository, which has no .cursor/rules/boilerplate.mdc" },
 ]

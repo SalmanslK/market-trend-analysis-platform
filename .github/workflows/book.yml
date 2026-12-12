@@ -45,7 +45,7 @@ jobs:
         # Reads the PR's reviews and commits; a re-run after the owner's approval is how it turns green.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python devtools/book.py ai-files --number "${{ github.event.pull_request.number }}"
+        run: python devtools/book.py ai-files "${{ github.event.pull_request.number }}"
         if: github.event_name == 'pull_request'
       - name: Every job has a time limit and none runs on every push
         run: python devtools/checks/check-workflow.py
@@ -61,5 +61,5 @@ jobs:
         # Read-only: Actions' own token, never printed. It is a bot's, so it only reads.
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: python devtools/book.py pr-check --number "${{ github.event.pull_request.number }}"
+        run: python devtools/book.py pr-check "${{ github.event.pull_request.number }}"
         if: github.event_name == 'pull_request'

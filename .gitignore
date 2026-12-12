@@ -166,3 +166,5 @@ backups/
 .claude/settings.local.json
 .claude/worktrees/
 .factory/guard-log.jsonl
+__pycache__/
+*.pyc

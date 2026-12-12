@@ -12,6 +12,24 @@ beyond the historical base rates the app computes (`HistoricalOutlook`).
 section before changing a feature, and update it when behaviour changes. `TRACKER.md` is the overview of what is done,
 what is left and what was decided against: update it whenever work is finished or a new task is agreed.
 
+## How these instructions are organised
+
+**The Book's rules come first, the same in every project**, from `.claude/book/`; they are imported below
+and changed only in the Book (`book upgrade` brings a new version). This file holds this project's own
+rules after them. **Two more load when you work in their folder — read the one for
+where you are before changing anything there:**
+
+| Folder | Its rules |
+|---|---|
+| `docs/` | [`docs/CLAUDE.md`](docs/CLAUDE.md) — writing docs: current state vs archive, defects, questions, plans |
+| `tests/` | [`tests/CLAUDE.md`](tests/CLAUDE.md) — what a feature must prove |
+
+A nested `CLAUDE.md` this repository adds later gets a row here, and the number above changes with it.
+
+@.claude/book/rules.md
+
+# This project's own rules
+
 ## Layout
 
 - `backend/` .NET 10 clean architecture: `Domain` (entities) → `Application` (services, DTOs, signal rules) →
@@ -21,6 +39,18 @@ what is left and what was decided against: update it whenever work is finished o
   text (`plainLanguage.ts`, `answers.ts`, `glossary.ts`); `src/pages/` one file per page.
 - `scripts/` start/stop/backup (PowerShell), `research/` (file-based C# scripts run with `dotnet run x.cs`, need the
   `MA_CONN` env var), `verify/` (independent Python checks of the calculations).
+
+## Where knowledge lives — this project's documents
+
+The Book's owner tables are in its rules above; a document this project adds has its row here.
+
+| Topic | Owner |
+|---|---|
+| Setup, every feature and all research results (the detailed reference) | `SETUP_CHECKLIST.md` |
+| What is done, what is left and what was decided against | `TRACKER.md` |
+| Technical documentation | `TechnicalDocumentation.md` |
+| The trading analysis (the original Python pipeline this app rewrites) | `TradingAnalysis.md` |
+| How the trading analysis is calculated | `TradingAnalysisDocumentation.md` |
 
 ## Commands
 

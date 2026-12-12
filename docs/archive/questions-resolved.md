@@ -7,7 +7,7 @@ document each archive file belongs to is the table in [the Book's rules for docu
 
 #### Q1 · README and technical documentation describe the original plan
 
-**State:** RESOLVED · **Posted:** — · **Answered:** 2026-12-12, owner · **In FSD text:** — (no FSD) · **Thread resolved:** —
+**State:** RESOLVED · **Posted:** — · **Answered:** 2026-12-12, owner · **In FSD text:** n/a (no FSD) · **Thread resolved:** —
 
 `README.md` and `TechnicalDocumentation.md` describe the app as first planned (PostgreSQL or SQL Server,
 Hangfire, authentication later, a few endpoints and pages) rather than as built. The Book makes `README.md` the
@@ -22,7 +22,7 @@ detail lives (`SETUP_CHECKLIST.md`, `TRACKER.md`), and `TechnicalDocumentation.m
 
 #### Q2 · Is the README roadmap still the plan?
 
-**State:** RESOLVED · **Posted:** — · **Answered:** 2026-12-12, owner · **In FSD text:** — (no FSD) · **Thread resolved:** —
+**State:** RESOLVED · **Posted:** — · **Answered:** 2026-12-12, owner · **In FSD text:** n/a (no FSD) · **Thread resolved:** —
 
 `README.md`'s roadmap lists "User dashboards & saved views" and "Portfolio analytics" as later phases. Neither is
 in `TRACKER.md`'s *Left to do*, and parts of both exist (My Holdings, the Portfolio page, settings saved in the

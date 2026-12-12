@@ -29,6 +29,7 @@ packs = ["github"]
 # Book files this project holds changed, each with its reason, until the Book can scope the check.
 drift_accepted = [
   { file = "devtools/checks/check-workflow.py", reason = "reads only .github/workflows/book.yml: the project's own ci.yml stays unchanged (owner's decision)" },
+  { file = "devtools/factory/test_book.py", reason = "skips the github pack's install test outside the template, like its sibling install tests: it installs from this repository, which has no .cursor/rules/boilerplate.mdc" },
 ]
 
 [guard]

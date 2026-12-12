@@ -2854,6 +2854,7 @@ if not is_template_source():
     # These two install from this repository as the source; only the boilerplate's own files can be.
     del TheRealTemplate.test_every_path_the_manifest_names_exists
     del TheRealTemplate.test_init_installs_each_stack_and_pack_from_the_real_template
+    del TheRealTemplate.test_the_github_pack_installs_a_workflow_that_runs_the_books_checks
     # A project's devtools/README.md is its own, filled from the skeleton.
     del TheRealTemplate.test_the_devtools_readme_skeleton_keeps_step_with_the_live_copy
     # About the template's own copy list: a project's book-template is a copy it never installs from (Book D145).

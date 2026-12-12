@@ -85,6 +85,25 @@ checks, the self-tests over `[commands] self_tests`, then `[commands] build`, `t
 (an empty command is `N/A`, never `PASS`), and prints a *Local CI* section to paste into the pull
 request. `book pr open` refuses a commit without its PASS.
 
+### Turning CI on
+
+A Book starts with CI off (`[local_ci] required = true`): the local run above is the gate, and the pull request
+description carries its PASS. Once a runner exists, switch the host's CI on and relax that:
+
+1. **Install the host's CI file.** On GitHub, add `"github"` to `[book] packs` in `factory.toml` and run `book upgrade
+   --apply` (or copy the pack's `.github/workflows/book.yml` from the template). On Bitbucket, the same with
+   `"bitbucket"`, which brings `bitbucket-pipelines.yml`. A repository is on one host, so never both. A project that
+   keeps its own workflow lists it under `[book] declined` and carries the Book's checks into it by hand.
+2. **Name the file for the checks.** `[checks] ci_files` lists the CI files `check-rules.py` reads to see that each
+   enforced rule still runs there (the pack's defaults set it; a project's own workflow is added to the list).
+3. **Add the stack's steps** after the Book's (build and test), and give the AI-file owners' approval a way to
+   enforce itself: CODEOWNERS and branch protection on GitHub, default reviewers on Bitbucket. `book protection
+   --check` reads the branch rules back.
+4. **Set `[local_ci] required = false`** in `factory.toml`, in a pull request an AI-file owner approves. From then on
+   `book pr open` no longer demands a *Local CI* section, and the messages stop saying CI is not live. Keep
+   `ci-local.sh`: it is still the way to check a branch before its pull request.
+5. **Run `book verify`**, then `/book:upgrade` reports any drift.
+
 ## `factory/` — the Book CLI
 
 `python devtools/book.py <command>`:

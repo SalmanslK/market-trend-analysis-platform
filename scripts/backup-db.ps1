@@ -40,6 +40,16 @@ try {
     $port = if ($parts['port']) { $parts['port'] } else { '5432' }
     $user = if ($parts['username']) { $parts['username'] } else { 'postgres' }
     $database = if ($parts['database']) { $parts['database'] } else { 'MarketAnalytics' }
+    # Right after start-app starts PostgreSQL its port is open while it is still starting up and refusing
+    # connections, so wait (up to a minute) until it accepts them.
+    $pgIsReady = Join-Path (Split-Path -Parent $pgDump) 'pg_isready.exe'
+    if (Test-Path $pgIsReady) {
+        for ($i = 0; $i -lt 30; $i++) {
+            & $pgIsReady -h $hostName -p $port -q
+            if ($LASTEXITCODE -eq 0) { break }
+            Start-Sleep -Seconds 2
+        }
+    }
     & $pgDump -h $hostName -p $port -U $user -d $database -F c -f $file
     if ($LASTEXITCODE -ne 0) { throw "pg_dump failed with exit code $LASTEXITCODE" }
 } finally {

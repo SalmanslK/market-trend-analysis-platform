@@ -1,174 +1,52 @@
-# 🌐 Market Data Analytics Web Platform
+# Market Trend Analysis Platform
 
-## Overview
+A web app, run on your own computer, that tracks Pakistani market instruments for ordinary investors: the KSE-100
+and KMI-30, Meezan funds, gold (Pakistan and international), USD/PKR and ten Shariah-compliant stocks. It shows
+prices, rule-based signals, news mood and honest backtests in plain language. Everything is rules over closing
+prices, volumes and headlines, except the on-demand Market brief, which Claude Code on the user's Claude plan writes
+from the app's own figures. Signals describe the past; they are not predictions or advice.
 
-This project is a **web-based Market Data Analytics & Technical Analysis Platform** that provides
-real-time and historical trend analysis for multiple financial instruments.
+Backend: .NET 10 (API and Worker, EF Core on PostgreSQL). Website: React 18, TypeScript, Vite and Recharts.
 
-It is a modernization of an existing Python-based analytics pipeline, now re-architected into a:
+## Prerequisites
 
-- **Backend API** using **ASP.NET Core (.NET)**
-- **Frontend UI** using **React**
-- **Persistent storage** using a relational database
-- **Chart-based visualization** for market intelligence
+.NET SDK 10, Node.js 20+, PostgreSQL 16+ and the EF Core tools (`dotnet tool install --global dotnet-ef`). First-time
+setup (database password in user secrets, PostgreSQL, schema, first data load) is in
+[`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md#prerequisites), sections 1 to 5.
 
-The system focuses on **analysis, visualization, and decision support** — not automated trading.
+## Start and stop
 
----
+Double-click **`start-app.cmd`** in the repository root. It starts PostgreSQL, builds the backend, starts the API
+(port 5000), the Worker and the website, and opens http://localhost:3000. **`stop-app.cmd`** stops it all. Logs are
+in `logs/`; `start-app` also backs up the database to `backups/` once a day.
 
-## 🎯 Core Capabilities
+From a terminal or script, call the PowerShell files directly (the `.cmd` wrappers pause at the end):
 
-- Multi-asset market data ingestion
-- Incremental historical data updates
-- Time-series cleaning & normalization
-- Interval-based resampling
-- Timeframe filtering (Week, Month, Quarter, Year, All)
-- Technical indicators:
-  - SMA-20
-  - Bollinger Bands
-  - Interval-aware moving averages
-- Interactive charts
-- Cross-instrument summary views
-- Secure & extensible API-first architecture
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-app.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/stop-app.ps1
+```
 
----
+Set `MARKET_ANALYTICS_NO_BROWSER=1` to start without opening a browser.
 
-## 🧩 System Classification
+## Build and test
 
-**Type:**  
-Market Data ETL & Technical Analysis Web Platform
+Stop the app before building the backend: the running API and Worker lock their DLLs.
 
-**Also known as:**
-- Market Intelligence System
-- Financial Time-Series Analytics Platform
-- Technical Analysis Visualization System
+```
+dotnet build backend/MarketAnalytics.sln
+dotnet test backend/MarketAnalytics.sln
+cd frontend && npm install && npm run lint && npm test && npm run build
+```
 
----
+GitHub Actions (`.github/workflows/ci.yml`) runs the backend tests and the three website steps on every push to
+`main` and every pull request.
 
-## 🏗️ Architecture
+## Where the detail is
 
-Frontend (React)
-↓ REST API
-Backend (ASP.NET Core)
-↓
-Data Fetchers / Scrapers
-↓
-Analytics Engine
-↓
-Database (Time-Series Data)
-
-yaml
-Copy code
-
----
-
-## 🖥️ Frontend (React)
-
-### Responsibilities
-- Instrument selection
-- Interval & timeframe controls
-- Chart rendering
-- Summary dashboards
-- User-friendly visual analytics
-
-### Tech Stack
-- React
-- TypeScript
-- Charting (Recharts / Chart.js / ECharts)
-- Axios
-- Tailwind / MUI (optional)
-
----
-
-## ⚙️ Backend (ASP.NET Core)
-
-### Responsibilities
-- Market data ingestion (API + scraping)
-- Data cleaning & validation
-- Resampling & indicator computation
-- REST API endpoints
-- Background update jobs
-- Data persistence
-
-### Tech Stack
-- ASP.NET Core Web API
-- Entity Framework Core
-- Background Services / Hangfire
-- HttpClient
-- PostgreSQL / SQL Server
-
----
-
-## 🗄️ Data Storage
-
-- Time-series price/NAV data
-- Instrument metadata
-- Update logs
-- Computed indicator values
-
----
-
-## 📈 Indicators Supported
-
-| Indicator | Description |
-|--------|-------------|
-| SMA-20 | Simple Moving Average |
-| Bollinger Bands | ±2 Standard Deviations |
-| MA-4W | Weekly trend |
-| MA-6M | Monthly trend |
-| MA-12M | Long-term trend |
-
----
-
-## ⏱️ Intervals & Timeframes
-
-### Intervals
-- Daily
-- Weekly
-- Monthly
-- Quarterly
-
-### Timeframes
-- Day
-- Week
-- Month
-- Quarter
-- Half-Year
-- Year
-- YTD
-- All
-
----
-
-## 🔐 Non-Goals
-
-- ❌ No order execution
-- ❌ No trading automation
-- ❌ No portfolio optimization (yet)
-
----
-
-## 🚀 Roadmap
-
-- Phase 1: API + charts parity with Python system
-- Phase 2: User dashboards & saved views
-- Phase 3: Alerts & signals
-- Phase 4: Backtesting engine
-- Phase 5: Portfolio analytics
-
----
-
-## 🧠 Ideal Use Cases
-
-- Long-term investing research
-- Mutual fund NAV tracking
-- Gold vs FX vs index comparison
-- Weekly/monthly market reviews
-- Personal market intelligence dashboard
-
----
-
-## 👤 Author
-
-Lead Software Engineer  
-Focused on **clean data pipelines, analytics, and long-term decision support**
+| Document | What it holds |
+|---|---|
+| [`SETUP_CHECKLIST.md`](SETUP_CHECKLIST.md) | Setup, every feature and page, and all research results |
+| [`TRACKER.md`](TRACKER.md) | What is done, what is left (the only plan) and what was decided against |
+| [`docs/`](docs/) | System overview, architecture, defects, open questions and plans |
+| [`CLAUDE.md`](CLAUDE.md) | Layout, commands and the rules for working on the code |

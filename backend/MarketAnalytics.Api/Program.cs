@@ -51,6 +51,7 @@ builder.Services.AddHttpClient<FundPayoutFetcher>();
 builder.Services.AddHttpClient<MarketActivityFetcher>();
 builder.Services.AddHttpClient<IndexMembersFetcher>();
 builder.Services.AddHttpClient<RssNewsFetcher>();
+builder.Services.AddHttpClient<MarketAnalytics.Application.Interfaces.Services.IEconomyProvider, MarketAnalytics.Infrastructure.Economy.EconomyProvider>();
 builder.Services.AddScoped<InstrumentDataFetcherFactory>();
 
 // The same updates the Worker runs on its schedule, for the "Check for new data" button

@@ -24,9 +24,28 @@ public class BriefTests
         var month = outlook.Horizons[0];
         Assert.Equal("1 month", month.Label);
         Assert.Equal(100, month.SameState.ShareHigherPercent);
-        Assert.Equal(Math.Round((decimal)((Math.Pow(1.001, 21) - 1) * 100), 1), month.SameState.MedianPercent);
+        // A calendar month ahead: 28 to 31 days of 0.1% a day (the series has a price every day, like a fund)
+        Assert.InRange(month.SameState.MedianPercent, Math.Round((decimal)((Math.Pow(1.001, 28) - 1) * 100), 1), Math.Round((decimal)((Math.Pow(1.001, 31) - 1) * 100), 1));
         // Every day with a trend counts in "all days" too, here the same days
         Assert.Equal(month.AllDays.Days, month.SameState.Days);
+    }
+
+    [Fact]
+    public void Outlook_YearIsACalendarYear_WhetherOrNotWeekendsHavePrices()
+    {
+        // The same steady rise priced every day (funds, gold) and on weekdays only (indices): "1 year" must span a
+        // calendar year in both, not 252 rows (about 8 months of a series with weekend rows)
+        var everyDay = Prices(i => 100 * Math.Pow(1.0005, i), 1200);
+        var weekdays = everyDay.Where(p => p.DateTime.DayOfWeek is not (DayOfWeek.Saturday or DayOfWeek.Sunday)).ToList();
+
+        var a = HistoricalOutlook.Compute("A", everyDay, new IndicatorCalculationService())!.Horizons[2];
+        var b = HistoricalOutlook.Compute("B", weekdays, new IndicatorCalculationService())!.Horizons[2];
+
+        var yearRise = Math.Round((decimal)((Math.Pow(1.0005, 365) - 1) * 100), 1);
+        Assert.Equal("1 year", a.Label);
+        Assert.Equal(12, a.Months);
+        Assert.InRange(a.AllDays.MedianPercent, yearRise - 0.2m, yearRise + 0.2m);
+        Assert.InRange(b.AllDays.MedianPercent, yearRise - 0.2m, yearRise + 0.4m);
     }
 
     [Fact]

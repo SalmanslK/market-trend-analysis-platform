@@ -12,7 +12,9 @@ namespace MarketAnalytics.Application.Services;
 /// </summary>
 public static class HistoricalOutlook
 {
-    public static readonly (string Label, int Days)[] Horizons = [("1 month", 21), ("6 months", 126), ("1 year", 252)];
+    // Calendar months, not a count of price rows: funds and gold have a price every day (weekends repeat Friday's),
+    // indices only on trading days, so 252 rows would be a year for the KSE-100 but about 8 months for a fund
+    public static readonly (string Label, int Months)[] Horizons = [("1 month", 1), ("6 months", 6), ("1 year", 12)];
 
     /// <summary>Fewer past days in the same state than this, and the brief is told the history is too thin.</summary>
     public const int MinSameStateDays = 60;
@@ -21,7 +23,7 @@ public static class HistoricalOutlook
     {
         var series = IndicatorSeries.Compute(indicators, prices);
         var days = series.Prices;
-        if (days.Count < SignalRules.LongTrendPeriod + Horizons[0].Days)
+        if (days.Count < SignalRules.LongTrendPeriod || days[^1].DateTime < days[SignalRules.LongTrendPeriod - 1].DateTime.AddMonths(Horizons[0].Months))
             return null;
 
         var states = days.Select(p => StateOn(p, series)).ToList();
@@ -43,11 +45,19 @@ public static class HistoricalOutlook
         {
             var same = new List<double>();
             var all = new List<double>();
-            for (int i = 0; i + horizon < days.Count; i++)
+            var end = 0;
+            for (int i = 0; i < days.Count; i++)
             {
                 if (states[i] == null)
                     continue;
-                var change = (double)(days[i + horizon].Price / days[i].Price - 1) * 100;
+                // The first price on or after the same date `horizon` months later
+                var target = days[i].DateTime.AddMonths(horizon);
+                end = Math.Max(end, i);
+                while (end < days.Count && days[end].DateTime < target)
+                    end++;
+                if (end >= days.Count)
+                    break;
+                var change = (double)(days[end].Price / days[i].Price - 1) * 100;
                 all.Add(change);
                 if (states[i] == today)
                     same.Add(change);
@@ -55,7 +65,7 @@ public static class HistoricalOutlook
             result.Horizons.Add(new OutlookHorizonDto
             {
                 Label = label,
-                TradingDays = horizon,
+                Months = horizon,
                 SameState = Stats(same),
                 AllDays = Stats(all),
             });

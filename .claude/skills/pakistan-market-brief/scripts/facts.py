@@ -29,7 +29,9 @@ STOCKS = {
 }
 # Indices need no payout data; the app also uses MIF, whose 2005-2013 payouts are estimated in its database only
 OUTLOOK = ["KSE100", "KMI30", "MGF", "USDPKR"]
-HORIZONS = [("1 month", 21), ("6 months", 126), ("1 year", 252)]
+# Horizons in calendar months: funds and gold have a price every day (weekends repeat Friday), indices only on
+# trading days, so counting rows would make "1 year" about 8 months for funds and gold (HistoricalOutlook)
+HORIZONS = [("1 month", 1), ("6 months", 6), ("1 year", 12)]
 NEWS_QUERIES = [
     '"KSE-100" OR "Pakistan Stock Exchange" OR PSX Pakistan',
     "Pakistan inflation OR \"policy rate\" OR \"State Bank\"",
@@ -131,6 +133,23 @@ def on_or_before(points, day):
     return value
 
 
+def months_later(day, months):
+    """The same day `months` calendar months later, clamped to the month's end (as .NET's AddMonths)."""
+    d = datetime.fromisoformat(day[:10])
+    m = d.month - 1 + months
+    y, m = d.year + m // 12, m % 12 + 1
+    last = (datetime(y + m // 12, m % 12 + 1, 1) - timedelta(days=1)).day
+    return d.replace(year=y, month=m, day=min(d.day, last)).date().isoformat()
+
+
+def change_months(points, months):
+    """Change since the same day `months` calendar months earlier, as the app counts 1 month, 3 months and 1 year."""
+    if not points:
+        return None
+    then = on_or_before(points, months_later(points[-1][0], -months))
+    return round((points[-1][1] / then - 1) * 100, 2) if then else None
+
+
 def change(points, days):
     if not points:
         return None
@@ -182,21 +201,30 @@ def outlook(points):
     result = {"state": today, "historyFrom": points[0][0], "historyTo": points[-1][0], "spells": spells, "horizons": []}
     for label, h in HORIZONS:
         same, every = [], []
-        for i in range(len(values) - h):
+        end = 0
+        for i in range(len(values)):
             if states[i] is None:
                 continue
-            c = (values[i + h] / values[i] - 1) * 100
+            target = months_later(points[i][0], h)
+            end = max(end, i)
+            while end < len(points) and points[end][0][:10] < target:
+                end += 1
+            if end >= len(points):
+                break
+            c = (values[end] / values[i] - 1) * 100
             every.append(c)
             if states[i] == today:
                 same.append(c)
-        result["horizons"].append({"label": label, "tradingDays": h, "sameState": stats(same), "allDays": stats(every)})
+        result["horizons"].append({"label": label, "months": h, "sameState": stats(same), "allDays": stats(every)})
     return result
 
 
 def summary(symbol, name, kind, points):
     states = trend_states(points)
     values = [v for _, v in points]
-    window = values[-252:]
+    # The last 52 weeks by date (funds and gold have weekend rows, so 252 rows would be about 8 months)
+    year_ago = months_later(points[-1][0], -12)
+    window = [v for d, v in points if d[:10] > year_ago]
     peak, worst = 0, 0
     for v in window:
         peak = max(peak, v)
@@ -204,8 +232,8 @@ def summary(symbol, name, kind, points):
     return {
         "symbol": symbol, "name": name, "kind": kind, "lastDate": points[-1][0], "lastPrice": round(points[-1][1], 4),
         "changePercent": {"day": change(points, 1) if len(points) < 2 else round((values[-1] / values[-2] - 1) * 100, 2),
-                          "week": change(points, 7), "month": change(points, 30), "threeMonths": change(points, 91),
-                          "year": change(points, 365)},
+                          "week": change(points, 7), "month": change_months(points, 1),
+                          "threeMonths": change_months(points, 3), "year": change_months(points, 12)},
         "high52W": round(max(window), 2), "low52W": round(min(window), 2), "worstFall1YPercent": round(worst * 100, 1),
         "trend": states[-1],
     }

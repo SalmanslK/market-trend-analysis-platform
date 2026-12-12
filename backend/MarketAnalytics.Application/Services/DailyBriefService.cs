@@ -36,6 +36,7 @@ public class DailyBriefService
     private readonly IIndicatorCalculationService _indicators;
     private readonly IBriefRepository _briefs;
     private readonly IBriefWriter _writer;
+    private readonly IEconomyProvider? _economy;
 
     public DailyBriefService(
         IMarketAnalyticsService analytics,
@@ -45,7 +46,8 @@ public class DailyBriefService
         IIndicatorCalculationService indicators,
         IBriefRepository briefs,
         IBriefWriter writer,
-        INewsRepository? news = null)
+        INewsRepository? news = null,
+        IEconomyProvider? economy = null)
     {
         _analytics = analytics;
         _instruments = instruments;
@@ -55,6 +57,7 @@ public class DailyBriefService
         _briefs = briefs;
         _writer = writer;
         _news = news;
+        _economy = economy;
     }
 
     public bool CanWrite => _writer.IsConfigured;
@@ -104,6 +107,8 @@ public class DailyBriefService
                 .Select(a => new { date = a.PublishedAt.ToString("yyyy-MM-dd"), a.Source, a.Title, about = a.Symbols })
                 .ToList<object>();
 
+        var economy = _economy == null ? null : await _economy.GetAsync(cancellationToken);
+
         return new
         {
             writtenOn = DateTime.UtcNow.ToString("yyyy-MM-dd"),
@@ -126,6 +131,13 @@ public class DailyBriefService
                 a.Volume, a.FundSize, a.PayoutYield1Y,
             }),
             whatFollowedSimilarTrends = outlooks,
+            // Policy rate from the State Bank's own record; inflation is the newest monthly figure (change over the 12
+            // months to that month), so 1-year returns can be set against it
+            economy = economy == null ? null : new
+            {
+                policyRate = economy.PolicyRate == null ? null : new { economy.PolicyRate.Percent, since = economy.PolicyRate.Since.ToString("yyyy-MM-dd"), economy.PolicyRate.Previous },
+                inflation12Months = economy.Inflation == null ? null : new { economy.Inflation.Percent, month = economy.Inflation.Month.ToString("yyyy-MM") },
+            },
             headlines,
             researchFindings = ResearchFindings,
         };

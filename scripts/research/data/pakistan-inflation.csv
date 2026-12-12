@@ -1,0 +1,6 @@
+# Pakistan headline CPI inflation, % change from the same month a year earlier, as published by the Pakistan Bureau
+# of Statistics (pbs.gov.pk) at the start of the next month. Add one line a month (month,percent): the app shows the
+# newest line and its month, so an old figure is visible as old. Sources for these lines: PBS monthly review,
+# reported by Pakistan Observer and Daily Pakistan on 2 Nov 2026.
+2026-09,10.26
+2026-10,9.61

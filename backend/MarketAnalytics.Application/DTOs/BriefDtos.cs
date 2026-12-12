@@ -16,7 +16,8 @@ public class OutlookDto
 public class OutlookHorizonDto
 {
     public string Label { get; set; } = string.Empty;
-    public int TradingDays { get; set; }
+    /// <summary>Calendar months ahead (1, 6 or 12).</summary>
+    public int Months { get; set; }
     /// <summary>Past days in today's state.</summary>
     public OutlookStatsDto SameState { get; set; } = new();
     /// <summary>Every past day, for comparison.</summary>

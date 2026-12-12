@@ -4,7 +4,7 @@
 # the checks, the hooks, the local CI, the plugin's skills) merges this file over them: a table merges per
 # key, a list set here replaces the default (`[extend.<table>] <key> = [...]` adds to it instead), and a
 # [[code_rules]] entry changes the rule with its id. `python devtools/book.py config <key>` prints the merged
-# value. A person confirms every change to this file. Written by `book init`; every <!-- FILL --> is an answer
+# value. A person confirms every change to this file. Written by `book init`; every FILL slot is an answer
 # still to give.
 
 # The Book template version this repository's template-owned files came from. `book upgrade`
@@ -28,8 +28,8 @@ stack = "none"
 packs = []
 
 [guard]
-applied = ["src/MarketAnalytics.Persistence/Migrations/*.cs"]
-never_by_hand = ["src/MarketAnalytics.Persistence/Migrations/*ModelSnapshot.cs"]
+applied = ["backend/MarketAnalytics.Infrastructure/Migrations/*.cs"]
+never_by_hand = ["backend/MarketAnalytics.Infrastructure/Migrations/*ModelSnapshot.cs"]
 
 # The dotnet pack's API contracts generator (gen-api-contracts.py) reads the project's own conventions
 # here; every key is optional and none is set by default. Uncomment what the project uses:
@@ -44,6 +44,11 @@ never_by_hand = ["src/MarketAnalytics.Persistence/Migrations/*ModelSnapshot.cs"]
 # section_titles = { Fulfilment = "Picking, Packing & Dispatch" }
 # # Map-prefixed calls of the project's that register no route.
 # non_route_calls = ["MapDomainEvents"]
+
+# No FSD, so no requirements register or traceability matrix for /book:fact-check to write: empty turns the
+# check off (book verify N15).
+[requirements]
+traceability = ""
 
 [requirements.sources]
 fsd_link_label = "FSD"
@@ -63,9 +68,8 @@ drive_folder_id = ""
 
 [ai_files]
 # One { name, account_id } per owner — each owner runs `book pr whoami` and gives their id.
-owners = [
-    # <!-- FILL: { name = "...", account_id = "..." } per owner -->
-]
+# None: the repository is on GitHub, and `book pr` and the AI-file reviewers work with Bitbucket only.
+owners = []
 
 [jira]
 site = ""

@@ -24,13 +24,6 @@ version against the week's deltas. Every delta file is written once and never ed
 === LINKS - every live requirements source, in one place ===
 
 FSD (specification document): none - the project has no FSD yet
-Permissions matrix: <link>
-Product Q&A document: <link>
-QA artifacts folder: <link>
-FE integration bugs sheet: <link>
-Release plan sheet: <link>
-Wireframes / design board: <link>
-Client documents folder: <link>
 
 (Delete the lines the project does not have. Add one line per live source.)
 

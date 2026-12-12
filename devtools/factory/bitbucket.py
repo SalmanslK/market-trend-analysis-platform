@@ -278,6 +278,8 @@ class Bitbucket:
     fetch: Fetch = fetch_with_curl
     send: Send = send_with_curl
     put: Send = put_with_curl
+    NAME = "Bitbucket"  # what messages call the host, and the host a credential is stored for
+    HOST = "bitbucket.org"
 
     @classmethod
     def for_repository(cls, root: Path, personal: bool = False) -> Bitbucket:
@@ -358,6 +360,9 @@ class Bitbucket:
 
     def comments(self, number: int) -> list[dict]:
         return self.paged(f"pullrequests/{number}/comments?pagelen=100")
+
+    def comment(self, number: int, comment_id: int) -> dict:
+        return self.get(f"pullrequests/{number}/comments/{comment_id}")
 
     def post_comment(self, number: int, raw: str, path: str = "", line: int = 0) -> dict:
         """One comment, inline on `path` at `line` of the new file when a path is given."""
@@ -487,7 +492,7 @@ def description_problems(pull_request: dict, local_ci_required: bool = False, ji
                          ai_files: list[str] | None = None) -> list[str]:
     """
     CLAUDE.md: a summary, a test plan and an Effort line; a Jira-tracked PR also Dev testing & notes for
-    FE/QA; while CI is suspended, a Local CI section for the head commit; and when the PR changes files that
+    FE/QA; while CI is not live, a Local CI section for the head commit; and when the PR changes files that
     steer the AI (`ai_files`, worked out by the caller), an *AI files* line naming them, so the owner's
     approval is asked for before the merge, not found after it (CLAUDE.md, Git). `jira_project` is the
     [jira] project key in factory.toml; without one no PR counts as Jira-tracked.

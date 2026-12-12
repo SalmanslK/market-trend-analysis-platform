@@ -74,6 +74,13 @@ What has been built, what is left, and what was decided against. Updated 15 Nove
 - News page: combined moods no longer average gold with shares (Pakistan stocks, gold in Pakistan, gold worldwide,
   stock funds, gold fund); world gold no longer reacts to rupee news.
 
+### Economy data (PR #13, December 2026)
+| Area | What | Commit |
+|---|---|---|
+| Economy | State Bank policy rate and Pakistan inflation (monthly and annual) from the research data files, at `GET /api/economy` | 240bcd2 |
+| Brief | The Market brief gets the policy rate and the latest 12-month inflation, so 1-year returns can be set against them | 240bcd2 |
+| Phone | Cloud brief facts count 1 month, 3 months and 1 year by calendar months, as the app does | 240bcd2 |
+
 ### Outside the repository
 - **Morning brief routine** "Morning market brief (Pakistan)": https://claude.ai/code/routines/trig_01LvU3hwaC9wUAK8veBv5iWq
   - Weekdays 8:30 am Pakistan time (after the Pakistan and US closes, an hour before the PSX opens).

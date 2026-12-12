@@ -48,7 +48,6 @@ The Book's owner tables are in its rules above; a document this project adds has
 |---|---|
 | Setup, every feature and all research results (the detailed reference) | `SETUP_CHECKLIST.md` |
 | What is done, what is left and what was decided against | `TRACKER.md` |
-| Technical documentation | `TechnicalDocumentation.md` |
 | The trading analysis (the original Python pipeline this app rewrites) | `TradingAnalysis.md` |
 | How the trading analysis is calculated | `TradingAnalysisDocumentation.md` |
 

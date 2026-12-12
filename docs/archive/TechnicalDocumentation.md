@@ -1,3 +1,5 @@
+> **Archived:** this describes the app as originally planned, not as built, and is not maintained. The current docs are [`README.md`](../../README.md) and [`SETUP_CHECKLIST.md`](../../SETUP_CHECKLIST.md).
+
 📦 Project Structure
 market-analytics-platform/
 ├── backend/

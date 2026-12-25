@@ -1,13 +1,14 @@
 import { useEffect, useState, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { analyticsApi } from '../services/api/analyticsApi'
-import { InstrumentAnalyticsDto, InstrumentType } from '../services/types/marketData'
+import { InstrumentAnalyticsDto } from '../services/types/marketData'
 import { changeColor, COLORS, formatDate, formatNumber, formatPercent, SURFACE } from '../services/format'
 import ScaledSignalBadge from '../components/signals/ScaledSignalBadge'
 import TrendBadge from '../components/trend/TrendBadge'
 import InfoTip from '../components/help/InfoTip'
 import { applySignalMode, useSignalMode } from '../services/signalMode'
 import { useFeatures } from '../services/features'
+import { holdingKind } from '../services/holdingKind'
 import PlainSummary from '../components/help/PlainSummary'
 
 export interface Holding {
@@ -40,14 +41,6 @@ function saveHoldings(holdings: Holding[]) {
   } catch {
     // Only a convenience: the page still works for this visit
   }
-}
-
-/** Stocks, gold or cash, for the split of what you own. */
-function kind(a: InstrumentAnalyticsDto): 'Stocks' | 'Gold' | 'Cash' | 'Other' {
-  if (a.isCash) return 'Cash'
-  if (a.symbol === 'MGF' || a.symbol.startsWith('GOLD')) return 'Gold'
-  if (a.type === InstrumentType.StockIndex || a.type === InstrumentType.MutualFund) return 'Stocks'
-  return 'Other'
 }
 
 const cellStyle = { padding: '8px 10px', borderTop: `1px solid ${COLORS.border}`, textAlign: 'right' as const, whiteSpace: 'nowrap' as const }
@@ -145,7 +138,7 @@ export default function Holdings() {
   const totalCost = rows.every((r) => r.cost != null) && rows.length > 0 ? rows.reduce((sum, r) => sum + (r.cost ?? 0), 0) : undefined
   const totalPaidOut = rows.reduce((sum, r) => sum + r.paidOut, 0)
   const split = (['Stocks', 'Gold', 'Cash', 'Other'] as const)
-    .map((k) => ({ kind: k, value: rows.filter((r) => kind(r.a) === k).reduce((sum, r) => sum + r.value, 0) }))
+    .map((k) => ({ kind: k, value: rows.filter((r) => holdingKind(r.a) === k).reduce((sum, r) => sum + r.value, 0) }))
     .filter((s) => s.value > 0)
   // The same split as weights, to test on the Portfolio page
   const mixParam = rows

@@ -67,7 +67,7 @@ export default function PaperTrading() {
       {account?.started && (<>
         <p style={emptyStyle}>
           Worked out up to {formatDate(account.lastDate!)}.
-          {daysSince(account.lastDate!) > STALE_AFTER_DAYS && ' It is waiting for prices it could not download; it catches up by itself once every share has them.'}
+          {daysSince(account.lastDate!) > STALE_AFTER_DAYS && ' A day is added once every share has a confirmed price for it; the account then catches up by itself.'}
         </p>
         {answer && (
           <section aria-labelledby="paper-growth" style={cardStyle}>

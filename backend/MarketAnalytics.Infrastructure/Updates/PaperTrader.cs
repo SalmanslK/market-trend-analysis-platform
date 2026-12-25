@@ -23,8 +23,11 @@ public class PaperTrader
     private static readonly TimeSpan PakistanOffset = TimeSpan.FromHours(5);
     private const int FinalPricesHour = 18;
 
-    /// <summary>How long a day waits for a share with no price yet before it counts as not traded.</summary>
-    private const int WaitDays = 2;
+    /// <summary>
+    /// Later trading days a day waits for a share with no price yet before it counts as not traded. As long as the
+    /// price update may hold back a price that jumped.
+    /// </summary>
+    private const int WaitTradingDays = StockSplitAdjuster.Window - 1;
 
     private readonly ApplicationDbContext _dbContext;
     private readonly IPricePointRepository _prices;
@@ -85,17 +88,20 @@ public class PaperTrader
             return 0;
         }
 
-        var index = await LoadAsync(benchmark.Id, cancellationToken);
+        // An index price that jumped is a source error not yet corrected; its days wait like a share's
+        var index = StockSplitAdjuster.WithoutUnconfirmedJump(await LoadAsync(benchmark.Id, cancellationToken));
         var final = LastFinalDate(utcNow);
         var days = index.Select(p => p.DateTime.Date).Where(d => d <= final).ToList();
+        var finalDays = days;
         days = account is null ? days.TakeLast(1).ToList() : days.Where(d => d > account.LastDate).ToList();
         if (days.Count == 0)
             return 0;
 
         var shares = new Dictionary<int, ShareHistory>();
         foreach (var instrument in instruments.Where(i => i.Symbol != BenchmarkSymbol))
-            shares[instrument.Id] = new ShareHistory(await LoadAsync(instrument.Id, cancellationToken), _indicators, mayBuy: symbols.Contains(instrument.Symbol));
+            shares[instrument.Id] = new ShareHistory(await LoadAsync(instrument.Id, cancellationToken), _indicators, mayBuy: instrument.IsActive && symbols.Contains(instrument.Symbol));
 
+        // A share taken off the list never makes the account wait: its source may be gone for good
         var ids = instruments.Where(i => i.IsActive).Select(i => i.Id).ToList();
         var lastDownloads = await _dbContext.DataUpdateLogs
             .Where(l => ids.Contains(l.InstrumentId) && l.Status == UpdateStatus.Success)
@@ -116,7 +122,7 @@ public class PaperTrader
                 break;
             }
 
-            if (day > final.AddDays(-WaitDays) && shares.Values.Any(s => !s.HasPrice(day)))
+            if (finalDays.Count(d => d > day) < WaitTradingDays && shares.Any(s => ids.Contains(s.Key) && !s.Value.HasPrice(day)))
             {
                 _logger.LogInformation("The paper account waits for every share's price for {Date:yyyy-MM-dd}", day);
                 break;
@@ -171,10 +177,14 @@ public class PaperTrader
 
         public ShareHistory(List<PriceDataPoint> prices, IIndicatorCalculationService indicators, bool mayBuy)
         {
+            var jumps = Enumerable.Range(1, Math.Max(0, prices.Count - 1))
+                .Where(i => StockSplitAdjuster.IsJump(prices[i].Price / prices[i - 1].Price)).ToList();
             for (int i = 0; i < prices.Count; i++)
             {
-                var move = i == 0 ? 1 : prices[i].Price / prices[i - 1].Price;
-                _closes[prices[i].DateTime.Date] = (prices[i].Price, !StockSplitAdjuster.IsJump(move));
+                // Between two jumps a few days apart the price is wrong, though it doesn't jump on those days
+                var last = jumps.FindLastIndex(j => j <= i);
+                var wrong = last >= 0 && (jumps[last] == i || (last + 1 < jumps.Count && jumps[last + 1] - jumps[last] < StockSplitAdjuster.Window));
+                _closes[prices[i].DateTime.Date] = (prices[i].Price, !wrong);
             }
 
             var daily = SignalHistory.TechnicalScores(indicators, prices);
@@ -191,7 +201,10 @@ public class PaperTrader
         public bool HasPrice(DateTime day) => _closes.ContainsKey(day);
         public decimal? CloseOn(DateTime day) => _closes.TryGetValue(day, out var c) ? c.Close : null;
 
-        /// <summary>Null as well when the move is more than PSX allows in a day: a source error or an unadjusted split.</summary>
+        /// <summary>
+        /// Null as well when the move is more than PSX allows in a day (a source error or an unadjusted split), and on
+        /// the days up to the next such move when that comes within a few days.
+        /// </summary>
         public decimal? UsableClose(DateTime day) => _closes.TryGetValue(day, out var c) && c.Usable ? c.Close : null;
         public PaperSignal? SignalOn(DateTime day) => _signals.GetValueOrDefault(day);
     }

@@ -21,8 +21,8 @@ public static class StockSplitAdjuster
     /// <summary>A longer gap (a suspension, or the 2008 market freeze) can hide a real fall, so it is left alone.</summary>
     public static readonly TimeSpan MaxGap = TimeSpan.FromDays(7);
 
-    /// <summary>Days looked at on each side of a jump, and how far from their middle value the jump's ends may be.</summary>
-    private const int Window = 5;
+    /// <summary>Prices looked at on each side of a jump, and how far from their middle value the jump's ends may be.</summary>
+    public const int Window = 5;
     private const decimal Steady = 0.10m;
 
     /// <summary>Prices sorted by date with one-day spikes removed and rescaled across splits; the jumps rescaled.</summary>
@@ -53,16 +53,23 @@ public static class StockSplitAdjuster
     }
 
     /// <summary>
-    /// Leaves out the newest price when it jumped more than PSX allows in a day. With no later price, a split and a
-    /// one-day glitch look the same; the next trading day's price tells them apart, and this one is then taken in.
+    /// Leaves out the newest prices from a jump of more than PSX allows in a day, until <see cref="Window"/> prices
+    /// exist from the jump on. Before that a split and a glitch of a few days look the same, and the paper account
+    /// can't undo a split it has followed. <see cref="Adjust"/> looks at the same prices, so its decision then stays.
     /// </summary>
     public static List<PriceDataPoint> WithoutUnconfirmedJump(IEnumerable<PriceDataPoint> prices)
     {
         var sorted = PriceDataCleaner.RemoveSpikes(prices);
         // Repeated, because the good price after a glitch is a jump too: leaving out only that would keep the glitch
-        while (sorted.Count > 1 && IsJump(sorted[^1].Price / sorted[^2].Price))
-            sorted.RemoveAt(sorted.Count - 1);
-        return sorted;
+        while (true)
+        {
+            var jump = Math.Max(1, sorted.Count - Window + 1);
+            while (jump < sorted.Count && !IsJump(sorted[jump].Price / sorted[jump - 1].Price))
+                jump++;
+            if (jump >= sorted.Count)
+                return sorted;
+            sorted.RemoveRange(jump, sorted.Count - jump);
+        }
     }
 
     /// <summary>True for a change between two closes that is more than PSX allows in a day.</summary>

@@ -37,16 +37,19 @@ spell would make the record look better than it was.
   day.
 - **A day is worked out only when its prices are final:** the index and every share have been downloaded successfully
   since 6 pm Pakistan time that day, and every share has a price for it. A share that downloaded but still has no price
-  two days later counts as not traded (suspended). A failed download makes the account wait, however long it takes.
+  after four later trading days counts as not traded (suspended). A failed download makes the account wait, however
+  long it takes.
 - **One day:** money from the last day's sales settles; the orders decided at the previous close are filled; the
   account is valued; new orders are decided.
 - **No price that day:** a sale waits for the next day; a purchase is dropped.
 - **A move larger than PSX allows in a day** (`StockSplitAdjuster.IsJump`) is a source error or a split. The price
-  update leaves such a newest price out until the next day's price shows which; if it stays unadjusted, it counts as no
-  price that day.
+  update leaves the prices from the jump on out until there are five of them, enough to see whether the new level is
+  steady: a split the account has followed can't be undone. A jump that stays unadjusted counts as no price that day,
+  and so do the days up to a second jump within five. The index's days wait in the same way.
 - **Split or large bonus issue** (a move beyond -15% or +18%)**:** the price update rescales the share's whole history. The saved holding is rescaled the
   same way, the part of a share left over is paid out in cash, and the trade list says so.
-- **A share taken off the list while held** is valued and sold as usual, but not bought again.
+- **A share taken off the list while held** is still downloaded, valued and sold, but not bought again. It never makes
+  the account wait, because its source may be gone for good; without new prices it stays at its last one.
 - **Two writers at once** (Worker and button): each day has a unique row, so the second write fails as a whole and is
   tried again, finding nothing left to do.
 
@@ -77,6 +80,8 @@ twice.
 
 ## 8. Known limits
 
+- While one of the ten shares is suspended, or after a split, the account runs up to four trading days behind.
+- A price error that stays steady for five days or more is still taken for a split.
 - Dividends are in neither the share prices nor the index, so both sides read low.
 - Every order is assumed to fill at the close. On a day locked at its price limit a real one might not.
 - A split during a suspension of more than 7 days is not recognised by `StockSplitAdjuster`, so it would look like a

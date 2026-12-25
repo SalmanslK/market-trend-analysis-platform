@@ -6,6 +6,7 @@ using MarketAnalytics.Domain.Entities;
 using MarketAnalytics.Domain.Enums;
 using MarketAnalytics.Domain.ValueObjects;
 using MarketAnalytics.Infrastructure.Data;
+using MarketAnalytics.Infrastructure.DataFetchers;
 using MarketAnalytics.Infrastructure.Repositories;
 using MarketAnalytics.Infrastructure.Updates;
 using MarketAnalytics.Worker;
@@ -350,8 +351,33 @@ public class PaperTradingTests
         await store.Run(History);
         store.AddDay(History + 1, without: "MEBL");
         Assert.Equal(0, await store.Run(History + 1));
-        Assert.Equal(0, await store.Run(History + 2));
-        Assert.Equal(1, await store.Run(History + 3));
+        // A long holiday is no reason to stop waiting; four later trading days are
+        Assert.Equal(0, await store.Run(History + 12));
+        for (int day = History + 2; day <= History + 5; day++)
+        {
+            store.AddDay(day);
+            Assert.Equal(day == History + 5 ? 5 : 0, await store.Run(day + 10));
+        }
+    }
+
+    [Fact]
+    public async Task Run_WaitsWhenTheIndexJumped()
+    {
+        var store = new Store();
+        await store.Run(History);
+        store.AddDay(History + 1);
+        SetIndex(Store.Rising(History + 1) * 2);
+        Assert.Equal(0, await store.Run(History + 1));
+        // The next update reads the day again and corrects it
+        SetIndex(Store.Rising(History + 1));
+        Assert.Equal(1, await store.Run(History + 1));
+
+        void SetIndex(decimal price)
+        {
+            using var db = store.Db();
+            db.PricePoints.Single(p => p.InstrumentId == 100 && p.DateTime == Date(History + 1)).Price = price;
+            db.SaveChanges();
+        }
     }
 
     [Fact]
@@ -374,7 +400,7 @@ public class PaperTradingTests
     }
 
     [Fact]
-    public void ANewestPriceThatJumpedWaitsForTheNextDayToTellAGlitchFromASplit()
+    public void APriceThatJumpedWaitsUntilASplitCanBeToldFromAGlitch()
     {
         List<PriceDataPoint> Prices(params decimal[] values) => values.Select((v, i) => new PriceDataPoint(Day0.AddDays(i), v)).ToList();
         decimal[] Stored(params decimal[] values) =>
@@ -382,10 +408,97 @@ public class PaperTradingTests
 
         Assert.Equal(new[] { 100m, 100, 100 }, Stored(100, 100, 100, 50));
         Assert.Equal(new[] { 100m, 100, 100, 101 }, Stored(100, 100, 100, 50, 101));
-        Assert.Equal(new[] { 50m, 50, 50, 50, 51 }, Stored(100, 100, 100, 50, 51));
+        Assert.Equal(new[] { 100m, 100, 100 }, Stored(100, 100, 100, 50, 51, 50, 51));
+        Assert.Equal(new[] { 50m, 50, 50, 50, 51, 50, 51, 52 }, Stored(100, 100, 100, 50, 51, 50, 51, 52));
         Assert.Equal(new[] { 100m, 100, 91 }, Stored(100, 100, 91));
         // The glitch is still out when the price comes back a little higher than it was
         Assert.Equal(new[] { 100m, 100, 100 }, Stored(100, 100, 100, 50, 107));
+
+        // Millat Tractors, November 2003, one day at a time: two days of bad prices are never taken for a split
+        decimal[] millat = { 69, 67.5m, 66.2m, 66.7m, 67, 170, 182.8m, 80.8m, 78, 80, 79.5m, 80.2m };
+        for (int days = 1; days <= millat.Length; days++)
+            Assert.Equal(millat.Take(days is > 5 and < 12 ? 5 : days), Stored(millat.Take(days).ToArray()));
+    }
+
+    [Fact]
+    public async Task Run_DoesNotTradeAtBadPricesThatLastTwoDays()
+    {
+        var store = new Store();
+        await store.Run(History);
+        for (int day = History + 1; day <= History + 7; day++) store.AddDay(day);
+        using (var db = store.Db())
+        {
+            foreach (var p in db.PricePoints.Where(p => p.InstrumentId == 14 && (p.DateTime == Date(History + 1) || p.DateTime == Date(History + 2)))) p.Price *= 2;
+            db.SaveChanges();
+        }
+        Assert.Equal(7, await store.Run(History + 7));
+        using var after = store.Db();
+        var trades = (await store.Trader(after).GetAsync()).Trades;
+        Assert.NotEmpty(trades);
+        Assert.All(trades, t => Assert.True(t.Date > Date(History + 3)));
+    }
+
+    /// <summary>Answers each address with its own prices, and with "not found" for anything else.</summary>
+    private sealed class PriceSource(Dictionary<string, string> bodies) : HttpMessageHandler
+    {
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(bodies.TryGetValue(request.RequestUri!.Host, out var body)
+                ? new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new StringContent(body) }
+                : new HttpResponseMessage(System.Net.HttpStatusCode.NotFound));
+    }
+
+    [Fact]
+    public async Task PriceUpdate_ReadsTheIndexsLastDayAgainAndFollowsAHeldShareTakenOffTheList()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+        using var db = new ApplicationDbContext(options);
+        db.Instruments.AddRange(
+            new Instrument { Id = 1, Symbol = "KMI30", Type = InstrumentType.StockIndex, DataSourceType = DataSourceType.JsonApi, DataSourceUrl = "https://index.test/p" },
+            new Instrument { Id = 2, Symbol = "HELD", Type = InstrumentType.Stock, IsActive = false, DataSourceType = DataSourceType.JsonApi, DataSourceUrl = "https://held.test/p" },
+            new Instrument { Id = 3, Symbol = "GONE", Type = InstrumentType.Stock, IsActive = false, DataSourceType = DataSourceType.JsonApi, DataSourceUrl = "https://gone.test/p" });
+        db.PricePoints.AddRange(
+            new PricePoint { InstrumentId = 1, DateTime = Day0, Price = 100 },
+            new PricePoint { InstrumentId = 1, DateTime = Day0.AddDays(1), Price = 101 });
+        var account = PaperTradingEngine.Open(Day0);
+        account.Holdings.Add(new PaperHolding { InstrumentId = 2, Shares = 10, Cost = 50, LastPrice = 50, LastDate = Day0, BoughtOn = Day0 });
+        db.PaperAccounts.Add(account);
+        db.SaveChanges();
+
+        // The index's last stored day was read before the close; the day before it must stay as it was
+        const string prices = "{\"response\":[{\"date\":\"2026-01-05\",\"price\":90},{\"date\":\"2026-01-06\",\"price\":103}]}";
+        using var http = new HttpClient(new PriceSource(new() { ["index.test"] = prices, ["held.test"] = prices, ["gone.test"] = prices }));
+        var updater = new MarketDataUpdater(db,
+            new InstrumentDataFetcherFactory(
+                new JsonApiDataFetcher(http, NullLogger<JsonApiDataFetcher>.Instance),
+                new HtmlScraperDataFetcher(http, NullLogger<HtmlScraperDataFetcher>.Instance),
+                new CurrencyApiDataFetcher(http, NullLogger<CurrencyApiDataFetcher>.Instance)),
+            new FundPayoutFetcher(http, NullLogger<FundPayoutFetcher>.Instance),
+            new MarketActivityFetcher(http, NullLogger<MarketActivityFetcher>.Instance),
+            NullLogger<MarketDataUpdater>.Instance);
+        var results = await updater.UpdateAllAsync();
+
+        Assert.Equal(new[] { "HELD", "KMI30" }, results.Select(r => r.Symbol));
+        Assert.All(results, r => Assert.Null(r.Error));
+        Assert.Equal(new[] { 100m, 103 }, db.PricePoints.Where(p => p.InstrumentId == 1).OrderBy(p => p.DateTime).Select(p => p.Price));
+        Assert.Equal(new[] { 90m, 103 }, db.PricePoints.Where(p => p.InstrumentId == 2).OrderBy(p => p.DateTime).Select(p => p.Price));
+    }
+
+    [Fact]
+    public async Task Run_NeverWaitsForAShareTakenOffTheList()
+    {
+        var store = new Store();
+        await store.Run(History);
+        using (var db = store.Db())
+        {
+            db.Instruments.Add(new Instrument { Id = 50, Symbol = "OLD", Type = InstrumentType.Stock, IsActive = false });
+            db.PaperAccounts.Include(a => a.Holdings).Single().Holdings.Add(
+                new PaperHolding { InstrumentId = 50, Shares = 10, Cost = 200, LastPrice = 200, LastDate = Date(History), BoughtOn = Date(History) });
+            db.SaveChanges();
+        }
+        store.AddDay(History + 1, without: "OLD");
+        Assert.Equal(1, await store.Run(History + 1, failed: "OLD"));
+        using var after = store.Db();
+        Assert.Contains((await store.Trader(after).GetAsync()).Holdings, h => h is { Symbol: "OLD", Price: 200 });
     }
 
     [Fact]

@@ -472,6 +472,9 @@ read. Changing the selection = edit the list + a migration.
   most 7 days apart, the price was at least Rs 20, and the price is steady (within 10% of the middle) for the 5 days
   before and after; one-day spikes are removed first. For stocks the updater always fetches the full history and
   stores it adjusted, so a new split rescales everything once. Funds, indices, gold and the dollar are untouched.
+  A new jump is held back until five prices exist from it on, so the share's page stands still for four trading days
+  after a split; before that, a split and a few days of wrong prices look the same.
+- **An index's last stored day is read again** at each update, in case it was first read before the market closed.
 - Volume comes from the same price history. The overview shows them as a "Shariah stocks" group.
 - Company data pages ("SYS Technical Analysis - Systems Ltd") are excluded from news collection.
 

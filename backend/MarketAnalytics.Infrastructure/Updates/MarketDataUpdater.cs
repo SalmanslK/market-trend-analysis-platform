@@ -13,7 +13,7 @@ namespace MarketAnalytics.Infrastructure.Updates;
 public record InstrumentUpdateResult(string Symbol, int NewPrices, DateTime? LatestDate, int NewPayouts, string? Error);
 
 /// <summary>
-/// Fetches new prices and fund payouts for every active instrument. Used by the Worker on its schedule and by the
+/// Fetches new prices and fund payouts for every active instrument, and for shares the paper account holds. Used by the Worker on its schedule and by the
 /// API when someone asks for a refresh, so both update the data the same way.
 /// Matches Python logic: update_instrument_data() - fetches incremental data for each instrument.
 /// </summary>
@@ -43,13 +43,14 @@ public class MarketDataUpdater
     {
         _logger.LogInformation("Starting data update for all instruments");
 
-        var activeInstruments = await _dbContext.Instruments
-            .Where(i => i.IsActive)
+        // A share taken off the list is still followed while the paper account holds it, so that it can be sold
+        var instruments = await _dbContext.Instruments
+            .Where(i => i.IsActive || _dbContext.Set<PaperHolding>().Any(h => h.InstrumentId == i.Id))
             .OrderBy(i => i.Symbol)
             .ToListAsync(cancellationToken);
 
         var results = new List<InstrumentUpdateResult>();
-        foreach (var instrument in activeInstruments)
+        foreach (var instrument in instruments)
         {
             int newPrices = 0;
             DateTime? latest = null;

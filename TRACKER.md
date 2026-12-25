@@ -10,7 +10,7 @@ What has been built, what is left, and what was decided against. Updated 25 Dece
 | Code | Merged into `main` up to PR #10; end-to-end review PR open |
 | App | Runs locally: `scripts/start-app.ps1`, website at http://localhost:3000 |
 | Morning brief | Cloud routine, weekdays 8:30 am Pakistan time, to the phone (Claude app) |
-| Tests | Backend 256, website 40, all passing |
+| Tests | Backend 260, website 40, all passing |
 
 ## Left to do
 

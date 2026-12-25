@@ -1,6 +1,6 @@
 # Project tracker
 
-What has been built, what is left, and what was decided against. Updated 15 November 2026.
+What has been built, what is left, and what was decided against. Updated 25 December 2026.
 `SETUP_CHECKLIST.md` has the detail for each feature and every research result; this file is the overview.
 
 ## Status at a glance
@@ -10,7 +10,7 @@ What has been built, what is left, and what was decided against. Updated 15 Nove
 | Code | Merged into `main` up to PR #10; end-to-end review PR open |
 | App | Runs locally: `scripts/start-app.ps1`, website at http://localhost:3000 |
 | Morning brief | Cloud routine, weekdays 8:30 am Pakistan time, to the phone (Claude app) |
-| Tests | Backend 221, website 35, all passing |
+| Tests | Backend 251, website 40, all passing |
 
 ## Left to do
 
@@ -20,6 +20,8 @@ What has been built, what is left, and what was decided against. Updated 15 Nove
 | If the Claude-app skill says the price site is blocked: allow `beta-restapi.sarmaaya.pk` and `news.google.com` for code execution (claude.ai, Settings, Capabilities) | User | Only if needed |
 | First Live record results appear on Track Record (needs 20 trading days of saved signals) | Automatic | About early December 2026 |
 | Judge the Live record properly; rerun the signal research on prices after November 2026 (the first truly unseen test) | Developer | About November 2027 |
+| Judge the paper account against holding the KMI-30 (needs about a year of trading days) | Developer | About December 2027 |
+| Recognise a split that happens while a share is suspended for more than 7 days (`StockSplitAdjuster.MaxGap`; Lucky Cement in April 2025 was one, but it is not among the ten stocks followed) | Developer | Before following a new stock |
 | Optional: full with/without comparison of the brief skill (test cases are in the skill's `evals/`; costs about four briefs of plan usage) | Developer | Any time |
 | Optional: delete the merged branches `feature/guided-ui` and `feature/volumes` on GitHub | User's call | Any time |
 
@@ -60,6 +62,11 @@ What has been built, what is left, and what was decided against. Updated 15 Nove
 | Review | Every page checked: Guide covers every term, Compare grouped and phone-safe, Settings explains the phone brief | 811422d |
 | Phone | Cloud brief: facts gathered without the PC's database, same writing rules (a test keeps them equal) | 839277f |
 | Phone | Skill `pakistan-market-brief` (Claude Code here; uploaded to the user's Claude account); retries on source hiccups | 14aa700, 46bdf4d |
+
+### Paper trading (December 2026)
+- Paper Trading page: a pretend Rs 1,000,000 follows the steady signal on the ten Shariah stocks, against holding the
+  KMI-30, with costs, next-day trades and a 10% stop. Rules fixed before it started; the record can only be added to.
+- Decided against: a restart button (it would hide bad spells), and real orders (no public PSX broker API found).
 
 ### End-to-end review (November 2026)
 - Figures checked against the source with independent scripts: technical signals for all 19 instruments, and the

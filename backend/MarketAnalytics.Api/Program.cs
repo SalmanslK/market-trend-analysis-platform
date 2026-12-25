@@ -58,6 +58,9 @@ builder.Services.AddScoped<InstrumentDataFetcherFactory>();
 builder.Services.AddScoped<MarketDataUpdater>();
 builder.Services.AddScoped<NewsUpdater>();
 builder.Services.AddScoped<SignalRecorder>();
+builder.Services.AddSingleton<ITradeBroker, PaperBroker>();
+builder.Services.AddScoped<PaperTradingEngine>();
+builder.Services.AddScoped<PaperTrader>();
 
 // Register application services
 builder.Services.AddScoped<IResamplingService, ResamplingService>();

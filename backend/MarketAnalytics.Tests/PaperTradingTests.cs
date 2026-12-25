@@ -1,0 +1,413 @@
+using MarketAnalytics.Application.Interfaces.Services;
+using MarketAnalytics.Application.Services;
+using MarketAnalytics.Domain.Entities;
+using MarketAnalytics.Domain.Enums;
+using MarketAnalytics.Infrastructure.Data;
+using MarketAnalytics.Infrastructure.Repositories;
+using MarketAnalytics.Infrastructure.Updates;
+using MarketAnalytics.Worker;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MarketAnalytics.Tests;
+
+public class PaperTradingTests
+{
+    private const int A = 1, B = 2;
+    private static readonly DateTime Day0 = new(2026, 1, 5, 0, 0, 0, DateTimeKind.Utc);
+
+    /// <summary>Runs the engine a day at a time with prices and signals given by the test.</summary>
+    private sealed class Run(ITradeBroker? broker = null)
+    {
+        private readonly PaperTradingEngine _engine = new(broker ?? new PaperBroker());
+        private int _day;
+        public PaperAccount Account { get; } = PaperTradingEngine.Open(Day0);
+
+        public void Day(decimal? a, double scoreA = 0, int? buySince = null, decimal? b = null, double? scoreB = null, decimal index = 100)
+        {
+            var closes = new Dictionary<int, decimal>();
+            if (a is decimal pa) closes[A] = pa;
+            if (b is decimal pb) closes[B] = pb;
+            PaperSignal Signal(double score) => new(score, score >= 20 ? Day0.AddDays(buySince ?? 0) : null);
+            var signals = new Dictionary<int, PaperSignal> { [A] = Signal(scoreA) };
+            if (scoreB is double s) signals[B] = Signal(s);
+            _engine.Step(Account, Day0.AddDays(_day++), closes, signals, index);
+        }
+
+        public PaperHolding? Held(int id = A) => Account.Holdings.SingleOrDefault(h => h.InstrumentId == id);
+    }
+
+    [Fact]
+    public void Buy_IsDecidedAtOneCloseAndFilledAtTheNextForATenthOfTheAccount()
+    {
+        var run = new Run();
+        run.Day(100, scoreA: 40);
+        Assert.Empty(run.Account.Holdings);
+        Assert.Equal(PaperSide.Buy, Assert.Single(run.Account.Orders).Side);
+
+        run.Day(110, scoreA: 40);
+
+        // 100,000 / (110 x 1.005) = 904.57
+        var holding = run.Held()!;
+        Assert.Equal(904, holding.Shares);
+        Assert.Equal(110, holding.Cost);
+        Assert.Equal(904 * 110 * 0.005m, Assert.Single(run.Account.Trades).Fee);
+        Assert.Equal(1_000_000 - 904 * 110 * 1.005m, run.Account.Cash);
+        Assert.Empty(run.Account.Orders);
+
+        // Still a Buy, but it never adds to a holding
+        run.Day(105, scoreA: 80);
+        Assert.Empty(run.Account.Orders);
+    }
+
+    [Fact]
+    public void Hold_NeitherBuysNorSells()
+    {
+        var run = new Run();
+        run.Day(100, scoreA: 19);
+        Assert.Empty(run.Account.Orders);
+        run.Day(100, scoreA: 40);
+        run.Day(100, scoreA: 0);
+        run.Day(100, scoreA: -19);
+        Assert.NotNull(run.Held());
+        Assert.Empty(run.Account.Orders);
+    }
+
+    [Fact]
+    public void Sale_PaysOutTheNextDayAndTheProfitCountsBothFees()
+    {
+        var run = new Run();
+        run.Day(100, scoreA: 40);
+        run.Day(100, scoreA: 0);
+        var cash = run.Account.Cash;
+        var shares = run.Held()!.Shares;
+        run.Day(120, scoreA: -40);
+        run.Day(120, scoreA: -40);
+
+        var received = shares * 120 * 0.995m;
+        Assert.Empty(run.Account.Holdings);
+        Assert.Equal(cash, run.Account.Cash);
+        Assert.Equal(received, run.Account.Unsettled);
+        Assert.Equal(cash + received, run.Account.Value);
+        var sale = run.Account.Trades[^1];
+        Assert.Equal((PaperSide.Sell, PaperReason.SignalSell), (sale.Side, sale.Reason));
+        Assert.Equal(received - shares * 100 * 1.005m, sale.Profit);
+
+        run.Day(120);
+        Assert.Equal(0, run.Account.Unsettled);
+        Assert.Equal(cash + received, run.Account.Cash);
+    }
+
+    [Fact]
+    public void UnsettledMoney_CannotBuyOnTheDayOfTheSale()
+    {
+        var run = new Run();
+        run.Account.Cash = 0;
+        run.Account.Holdings.Add(new PaperHolding { InstrumentId = A, Shares = 1000, Cost = 100, LastPrice = 100, LastDate = Day0 });
+        // One close decides both: sell A, buy B
+        run.Day(100, scoreA: -40, b: 50, scoreB: 40);
+        run.Day(100, scoreA: -40, b: 50, scoreB: 40);
+        Assert.Null(run.Held(B));
+        run.Day(100, b: 50, scoreB: 40);
+        Assert.NotNull(run.Held(B));
+    }
+
+    [Fact]
+    public void StopLoss_SellsAtTenPercentDownAndWaitsForAFreshBuy()
+    {
+        var run = new Run();
+        run.Day(100, scoreA: 40);
+        run.Day(100, scoreA: 40);
+        run.Day(90.01m, scoreA: 40);
+        Assert.Empty(run.Account.Orders);
+        run.Day(90, scoreA: 40);
+        Assert.Equal(PaperReason.StopLoss, Assert.Single(run.Account.Orders).Reason);
+        run.Day(89, scoreA: 40);
+        Assert.Null(run.Held());
+
+        // The same run of Buy readings doesn't buy it straight back; a new run does
+        Assert.Empty(run.Account.Orders);
+        run.Day(89, scoreA: 40);
+        Assert.Empty(run.Account.Orders);
+        run.Day(89, scoreA: 0);
+        run.Day(89, scoreA: 40, buySince: 7);
+        Assert.Equal(PaperSide.Buy, Assert.Single(run.Account.Orders).Side);
+    }
+
+    [Fact]
+    public void NoPrice_ASaleWaitsAndAPurchaseIsDropped()
+    {
+        var run = new Run();
+        run.Day(100, scoreA: 40, b: 50, scoreB: 40);
+        run.Day(100, scoreA: 0, b: null);
+        Assert.Null(run.Held(B));
+        Assert.Empty(run.Account.Orders);
+
+        run.Day(100, scoreA: -40);
+        run.Day(null);
+        Assert.NotNull(run.Held());
+        Assert.Single(run.Account.Orders);
+        // The suspended share keeps its last value
+        Assert.Equal(run.Account.Cash + run.Held()!.Shares * 100, run.Account.Value);
+        run.Day(95);
+        Assert.Null(run.Held());
+        Assert.Equal(95, run.Account.Trades[^1].Price);
+    }
+
+    [Fact]
+    public void Cash_GoesToTheStrongestSignalFirst()
+    {
+        var run = new Run();
+        run.Account.Cash = 100;
+        run.Account.Holdings.Add(new PaperHolding { InstrumentId = 9, Shares = 10_000, Cost = 100, LastPrice = 100, LastDate = Day0 });
+        run.Day(60, scoreA: 30, b: 60, scoreB: 70);
+        run.Day(60, scoreA: 30, b: 60, scoreB: 70);
+        Assert.NotNull(run.Held(B));
+        Assert.Null(run.Held(A));
+        Assert.True(run.Account.Cash >= 0);
+    }
+
+    private sealed class HalfBroker : ITradeBroker
+    {
+        public BrokerFill? Execute(BrokerOrder order, decimal close, decimal feePercent) =>
+            order.Side == PaperSide.Buy ? new(order.Shares, close, 0) : new((order.Shares + 1) / 2, close, 0);
+    }
+
+    [Fact]
+    public void PartialSale_KeepsSellingTheRest()
+    {
+        var run = new Run(new HalfBroker());
+        run.Account.FeePercent = 0;
+        run.Day(100, scoreA: 40);
+        run.Day(100);
+        Assert.Equal(1000, run.Held()!.Shares);
+        run.Day(100, scoreA: -40);
+        run.Day(100);
+        Assert.Equal(500, run.Held()!.Shares);
+        Assert.Single(run.Account.Orders);
+        run.Day(100);
+        Assert.Equal(250, run.Held()!.Shares);
+    }
+
+    [Fact]
+    public void Benchmark_BuysAtTheSecondCloseForTheSameCost()
+    {
+        var run = new Run();
+        run.Day(100, index: 100);
+        run.Day(100, index: 200);
+        Assert.Equal(995_000, run.Account.BenchmarkValue);
+        run.Day(100, index: 220);
+        Assert.Equal(1_094_500, run.Account.BenchmarkValue);
+        Assert.Equal(new[] { 1_000_000m, 995_000m, 1_094_500m }, run.Account.Days.Select(d => d.BenchmarkValue));
+    }
+
+    [Fact]
+    public void Split_RescalesTheHoldingWithoutChangingItsWorth()
+    {
+        var account = PaperTradingEngine.Open(Day0);
+        var holding = new PaperHolding { InstrumentId = A, Shares = 101, Cost = 480, LastPrice = 500, LastDate = Day0 };
+        account.Holdings.Add(holding);
+        var before = account.Value;
+
+        PaperTradingEngine.Rescale(account, holding, 499, Day0.AddDays(1));
+        Assert.Equal(101, holding.Shares);
+
+        // 5 for 2: 252.5 shares, the half paid in cash
+        PaperTradingEngine.Rescale(account, holding, 200, Day0.AddDays(1));
+        Assert.Equal(252, holding.Shares);
+        Assert.Equal(192, holding.Cost);
+        Assert.Equal(before, account.Value);
+        Assert.Equal(PaperSide.Split, Assert.Single(account.Trades).Side);
+    }
+
+    [Fact]
+    public void ADayIsNeverWorkedOutTwice()
+    {
+        var engine = new PaperTradingEngine(new PaperBroker());
+        var account = PaperTradingEngine.Open(Day0);
+        void Step() => engine.Step(account, Day0, new Dictionary<int, decimal>(), new Dictionary<int, PaperSignal>(), 100);
+        Step();
+        Assert.Throws<InvalidOperationException>(Step);
+    }
+
+    [Theory]
+    [InlineData(12, 4)]  // 5 pm in Pakistan: today's prices are not final
+    [InlineData(13, 5)]  // 6 pm
+    [InlineData(20, 5)]  // 1 am the next day
+    public void PricesAreFinalFromSixInTheEveningInPakistan(int utcHour, int day) =>
+        Assert.Equal(new DateTime(2026, 1, day), PaperTrader.LastFinalDate(new DateTime(2026, 1, 5, utcHour, 0, 0, DateTimeKind.Utc)));
+
+    // ---- The daily run against a database ----
+
+    private const int History = 300;
+    private static DateTime Date(int day) => Day0.AddDays(day - History);
+    private static DateTime Evening(int day) => Date(day).AddHours(15);
+
+    private sealed class Store
+    {
+        private readonly DbContextOptions<ApplicationDbContext> _options =
+            new DbContextOptionsBuilder<ApplicationDbContext>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options;
+
+        public Store()
+        {
+            using var db = Db();
+            db.Instruments.Add(new Instrument { Id = 100, Symbol = "KMI30", Type = InstrumentType.StockIndex });
+            db.Instruments.AddRange(TrackedStocks.All.Select(s => new Instrument { Id = s.Id, Symbol = s.Symbol, Type = InstrumentType.Stock }));
+            db.SaveChanges();
+            for (int day = 0; day <= History; day++) AddDay(day);
+        }
+
+        public ApplicationDbContext Db() => new(_options);
+        public static decimal Rising(int day) => 100 + day * 0.5m;
+
+        /// <summary>A price for the index and every share: GHNI rises steadily, the others fall.</summary>
+        public void AddDay(int day, string? without = null)
+        {
+            using var db = Db();
+            foreach (var i in db.Instruments.AsNoTracking().ToList().Where(i => i.Symbol != without))
+                db.PricePoints.Add(new PricePoint { InstrumentId = i.Id, DateTime = Date(day), Price = i.Symbol is "GHNI" or "KMI30" ? Rising(day) : 500 - day });
+            db.SaveChanges();
+        }
+
+        public async Task<int> Run(int day)
+        {
+            using var db = Db();
+            return await Trader(db).RunAsync(Evening(day));
+        }
+
+        public PaperTrader Trader(ApplicationDbContext db) =>
+            new(db, new PricePointRepository(db), new IndicatorCalculationService(), new PaperTradingEngine(new PaperBroker()), NullLogger<PaperTrader>.Instance);
+    }
+
+    [Fact]
+    public async Task Run_OpensOnTheLatestDayThenBuysOnlyTheRisingShareOnTheNext()
+    {
+        var store = new Store();
+        Assert.Equal(1, await store.Run(History));
+        // Nothing new: a second run (the Worker after the button) records nothing
+        Assert.Equal(0, await store.Run(History));
+        store.AddDay(History + 1);
+        Assert.Equal(1, await store.Run(History + 1));
+
+        using var db = store.Db();
+        var dto = await store.Trader(db).GetAsync();
+        Assert.True(dto.Started);
+        Assert.Equal(Date(History), dto.StartDate);
+        var holding = Assert.Single(dto.Holdings);
+        Assert.Equal("GHNI", holding.Symbol);
+        Assert.Equal(Store.Rising(History + 1), holding.Cost);
+        Assert.Equal(2, dto.Days.Count);
+        Assert.Equal(dto.Value, dto.Cash + holding.Value);
+        Assert.Equal(-0.5m, dto.BenchmarkWorstFall);
+    }
+
+    [Fact]
+    public async Task Run_CatchingUpGivesTheSameRecordAsRunningDaily()
+    {
+        var (daily, late) = (new Store(), new Store());
+        await daily.Run(History);
+        await late.Run(History);
+        for (int day = History + 1; day <= History + 5; day++)
+        {
+            daily.AddDay(day);
+            late.AddDay(day);
+            await daily.Run(day);
+        }
+        Assert.Equal(5, await late.Run(History + 5));
+
+        Assert.Equal(await Values(daily), await Values(late));
+
+        static async Task<List<decimal>> Values(Store store)
+        {
+            using var db = store.Db();
+            return await db.Set<PaperDay>().OrderBy(d => d.Date).Select(d => d.Value).ToListAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Run_WaitsForAMissingSharePriceButNotForever()
+    {
+        var store = new Store();
+        await store.Run(History);
+        store.AddDay(History + 1, without: "MEBL");
+        Assert.Equal(0, await store.Run(History + 1));
+        Assert.Equal(0, await store.Run(History + 2));
+        Assert.Equal(1, await store.Run(History + 3));
+    }
+
+    [Fact]
+    public async Task Run_DoesNotTradeAtAPriceThatMovedMoreThanPsxAllows()
+    {
+        var store = new Store();
+        await store.Run(History);
+        store.AddDay(History + 1);
+        using (var db = store.Db())
+        {
+            var ghni = db.PricePoints.Single(p => p.InstrumentId == 14 && p.DateTime == Date(History + 1));
+            ghni.Price /= 5;
+            db.SaveChanges();
+        }
+        Assert.Equal(1, await store.Run(History + 1));
+        using var after = store.Db();
+        Assert.Empty((await store.Trader(after).GetAsync()).Holdings);
+    }
+
+    [Fact]
+    public async Task Run_FollowsASplitInTheStoredPrices()
+    {
+        var store = new Store();
+        await store.Run(History);
+        store.AddDay(History + 1);
+        await store.Run(History + 1);
+        decimal before;
+        int shares;
+        using (var db = store.Db())
+        {
+            var account = db.PaperAccounts.Include(a => a.Holdings).Single();
+            (before, shares) = (account.Value, account.Holdings.Single().Shares);
+        }
+        store.AddDay(History + 2);
+        using (var db = store.Db())
+        {
+            // What the price update does after a 2-for-1 split; the price itself doesn't move on the day
+            foreach (var p in db.PricePoints.Where(p => p.InstrumentId == 14)) p.Price /= 2;
+            db.PricePoints.Single(p => p.InstrumentId == 14 && p.DateTime == Date(History + 2)).Price = Store.Rising(History + 1) / 2;
+            db.SaveChanges();
+        }
+        await store.Run(History + 2);
+
+        using var after = store.Db();
+        var dto = await store.Trader(after).GetAsync();
+        Assert.Equal(shares * 2, dto.Holdings.Single().Shares);
+        Assert.Equal(before, dto.Value);
+        Assert.Contains(dto.Trades, t => t.Side == PaperSide.Split);
+        Assert.Equal(0, dto.CompletedSales);
+    }
+
+    [Fact]
+    public async Task Fee_ChangesLaterTradesOnlyAndNeedsAnOpenAccount()
+    {
+        var store = new Store();
+        using (var db = store.Db())
+        {
+            Assert.False(await store.Trader(db).SetFeeAsync(1));
+            Assert.False((await store.Trader(db).GetAsync()).Started);
+            await Assert.ThrowsAsync<ArgumentOutOfRangeException>(() => store.Trader(db).SetFeeAsync(5.1m));
+        }
+        await store.Run(History);
+        using (var db = store.Db())
+            Assert.True(await store.Trader(db).SetFeeAsync(1));
+        store.AddDay(History + 1);
+        await store.Run(History + 1);
+        using var after = store.Db();
+        var trade = (await store.Trader(after).GetAsync()).Trades.Single();
+        Assert.Equal(trade.Shares * trade.Price * 0.01m, trade.Fee);
+    }
+
+    [Fact]
+    public async Task Worker_KeepsGoingWhenThePaperAccountFails()
+    {
+        var broken = new PaperTrader(null!, null!, null!, null!, NullLogger<PaperTrader>.Instance);
+        await DataUpdateBackgroundService.RunPaperTradingAsync(broken, NullLogger.Instance, CancellationToken.None);
+    }
+}

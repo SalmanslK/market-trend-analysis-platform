@@ -34,6 +34,7 @@ public class DataUpdateBackgroundService : BackgroundService
                 using var scope = _serviceProvider.CreateScope();
                 await scope.ServiceProvider.GetRequiredService<MarketDataUpdater>().UpdateAllAsync(stoppingToken);
                 await RecordSignalsAsync(scope.ServiceProvider.GetRequiredService<SignalRecorder>(), _logger, stoppingToken);
+                await RunPaperTradingAsync(scope.ServiceProvider.GetRequiredService<PaperTrader>(), _logger, stoppingToken);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -57,6 +58,19 @@ public class DataUpdateBackgroundService : BackgroundService
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             logger.LogError(ex, "Error recording signals");
+        }
+    }
+
+    /// <summary>Brings the paper account up to date. Like the signals, a failure must not stop the price updates.</summary>
+    internal static async Task RunPaperTradingAsync(PaperTrader paperTrader, ILogger logger, CancellationToken stoppingToken)
+    {
+        try
+        {
+            await paperTrader.RunAsync(cancellationToken: stoppingToken);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            logger.LogError(ex, "Error updating the paper account");
         }
     }
 }

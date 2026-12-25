@@ -126,6 +126,21 @@ export const glossary = {
     what: 'The signals the app showed each day, saved at the time, then scored by how prices moved over the following 20 trading days (starting from the next day\'s close).',
     howToRead: 'Compare each row with "Any day": if readings that said Buy were followed by bigger rises than an ordinary day, the signal is adding something. Instruments that move together count separately, so it takes about a year before the numbers mean much.',
   },
+  paperTrading: {
+    title: 'Paper trading',
+    what: 'A pretend account of Rs 1,000,000 that buys and sells by the app\'s steady signal, one day at a time from the day it started. No real money or real orders are involved.',
+    howToRead: 'Compare it with the KMI-30 line, which shows the same money simply held in the index. A few weeks say very little; give it at least a year. Dividends are left out of both.',
+  },
+  paperRules: {
+    title: 'How the paper account trades',
+    what: 'It buys a share when its steady signal says Buy, with at most a tenth of the account, and sells when the signal says Sell or the price closes 10% below what was paid. After such a loss it waits for a new Buy.',
+    howToRead: 'Each decision is made at one day\'s close and carried out at the next day\'s, and money from a sale can be spent the day after. The rules were fixed before the account started and a recorded day is never changed.',
+  },
+  paperProfit: {
+    title: 'Gain or loss',
+    what: 'What a share has gained or lost since it was bought, after the cost of trading. For a sale, both the buying and the selling cost are taken off.',
+    howToRead: 'A share still held can change every day; only a sale makes the result final.',
+  },
   volume: {
     title: 'Trading volume',
     what: 'How many shares changed hands in the index\'s companies each day. "Busier than usual" compares the last month\'s daily average with the average of the last five months.',

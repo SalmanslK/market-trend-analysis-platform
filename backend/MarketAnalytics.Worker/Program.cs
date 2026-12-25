@@ -40,6 +40,9 @@ builder.Services.AddScoped<IIndicatorCalculationService, IndicatorCalculationSer
 builder.Services.AddScoped<INewsService, NewsService>();
 builder.Services.AddScoped<IMarketAnalyticsService, MarketAnalyticsService>();
 builder.Services.AddScoped<SignalRecorder>();
+builder.Services.AddSingleton<ITradeBroker, PaperBroker>();
+builder.Services.AddScoped<PaperTradingEngine>();
+builder.Services.AddScoped<PaperTrader>();
 
 // "--import-csv <directory>" runs a one-off historical CSV import instead of the scheduled updates
 var importDirectory = builder.Configuration["import-csv"];

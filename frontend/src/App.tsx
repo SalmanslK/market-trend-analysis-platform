@@ -10,6 +10,7 @@ import Holdings from './pages/Holdings'
 import Settings from './pages/Settings'
 import Brief from './pages/Brief'
 import Rankings from './pages/Rankings'
+import PaperTrading from './pages/PaperTrading'
 import Navigation from './components/layout/Navigation'
 import SignalModeBar from './components/layout/SignalModeBar'
 import PageTitle from './components/layout/PageTitle'
@@ -37,6 +38,7 @@ function App() {
             <Route path="/comparison" element={<Comparison />} />
             <Route path="/rankings" element={<Rankings />} />
             <Route path="/track-record" element={<TrackRecord />} />
+            <Route path="/paper-trading" element={<PaperTrading />} />
             <Route path="/portfolio" element={<Portfolio />} />
             <Route path="/holdings" element={<Holdings />} />
             <Route path="/guide" element={<Guide />} />

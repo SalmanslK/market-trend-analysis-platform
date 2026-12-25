@@ -158,6 +158,8 @@ Website: `cd frontend`, then `npm run lint`, `npm test` (Vitest) and `npm run bu
   latest news.
 - **Comparison**: % change of several instruments on one chart, plus a performance table
 - **Track Record**: how acting on the Buy/Sell signal and the long-term trend would have done against simply holding
+- **Paper Trading**: a pretend Rs 1,000,000 that follows the steady signal, against the same money held in the KMI-30:
+  value over time, what it holds, what it will trade next, every trade and why, and an adjustable trading cost
 - **My Holdings**: what you own (units, optional price paid and date, saved only in the browser) with its value, gain,
   payouts received since buying, combined signal and trend, the stocks/gold/cash split, and a link that tests that split on
   the Portfolio page
@@ -430,6 +432,19 @@ trend and stronger-than-cash answer for its latest price date. A reading is upda
 never written for an older date, so nothing is recorded with hindsight. Track Record's "Live record" scores the saved
 readings by the move over the next 20 trading days from the next close, grouped by what the app said. Started
 9 Nov 2026; results appear after about a month and mean something after about a year.
+
+## Paper trading
+
+`PaperTrader` (tables `PaperAccounts`, `PaperHoldings`, `PaperOrders`, `PaperTrades`, `PaperDays`;
+`GET /api/paper-trading`, `PUT /api/paper-trading/fee`) keeps a pretend account that acts on the steady signal for the
+ten Shariah stocks. It runs after every price update, like the forward record, and opens by itself on the first update
+after installation. The rules, the reasons for them and the known limits are in
+[`docs/plans/paper-trading.md`](docs/plans/paper-trading.md); they were fixed before the account started.
+
+- A day is recorded once, from final prices (after 6 pm Pakistan time), and never changed. If the app was off, the
+  missed days are worked out in order, each from prices up to that day.
+- There is no restart button on purpose: restarting after a bad spell would flatter the record.
+- No real orders. A real broker would be another `ITradeBroker`; no public PSX broker API was found (December 2026).
 
 ## Shariah stocks and the Rankings page
 

@@ -13,6 +13,7 @@ const LINKS = [
   { path: '/comparison', label: 'Compare' },
   { path: '/rankings', label: 'Rankings' },
   { path: '/track-record', label: 'Track Record' },
+  { path: '/paper-trading', label: 'Paper Trading' },
   { path: '/guide', label: 'Guide' },
   { path: '/settings', label: 'Settings' },
 ]
@@ -22,7 +23,7 @@ export default function Navigation() {
   // News is listed only when it is switched on (Features:News)
   const { news } = useFeatures()
   const links = LINKS.filter((l) => news || l.path !== '/news')
-  // On phones the nine links would take four rows, so they fold behind a menu button
+  // On phones the links would take four rows, so they fold behind a menu button
   const narrow = useIsNarrow()
   const [menuOpen, setMenuOpen] = useState(false)
   useEffect(() => setMenuOpen(false), [location.pathname])
@@ -87,7 +88,7 @@ export default function Navigation() {
                 color: '#fff',
                 fontWeight: isActive(path) ? 'bold' : 'normal',
                 textDecoration: 'none',
-                padding: '0.5rem 0.9rem',
+                padding: '0.5rem 0.55rem',
                 borderRadius: '4px',
                 backgroundColor: isActive(path) ? 'rgba(255,255,255,0.14)' : 'transparent',
                 boxShadow: isActive(path) ? (narrow ? 'inset 4px 0 0 #81c784' : 'inset 0 -3px 0 #81c784') : 'none',

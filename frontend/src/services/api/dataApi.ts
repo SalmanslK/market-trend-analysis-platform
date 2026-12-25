@@ -17,6 +17,8 @@ export interface RefreshResult {
   newsError?: string
   /** Set when today's signals could not be saved to the live record */
   signalRecordError?: string
+  /** Set when the paper account could not be brought up to date */
+  paperTradingError?: string
 }
 
 export const dataApi = {

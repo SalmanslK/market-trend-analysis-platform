@@ -82,11 +82,11 @@ The open questions by state and the open defects by type and source, counted fro
 
 | Defect type | Open |
 |---|---|
-| bug | 1 |
+| *None* | 0 |
 
 | Defect source | Open |
 |---|---|
-| code-review | 1 |
+| *None* | 0 |
 <!-- ledgers:end -->
 
 ### Phases

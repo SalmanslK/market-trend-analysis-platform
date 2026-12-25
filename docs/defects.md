@@ -18,8 +18,10 @@ broken) · 🟠 high, fix before the next release · 🟡 medium, has a workarou
 
 | Id | Sev | Status | Type | Source | Defect | Where | Note |
 |---|---|---|---|---|---|---|---|
-| D1 | 🔵 | Open | bug | code-review: branch chore/docs-baseline-plans | My Holdings counts company shares as "Other", not "Stocks", in the split. | `frontend/src/pages/Holdings.tsx`, `kind()` | It lists only indices and funds as stocks. Read from the code, not run. Fix: add `InstrumentType.Stock`. *found 2026-12-25* |
+| *None open* | | | | | | | |
 
 ## Fixed
 
 One line per fixed defect: id, what it was, and the commit that fixed it.
+
+- **D1**: My Holdings counted company shares as "Other" instead of "Stocks" (02d223e).

@@ -1,6 +1,6 @@
 # Paper trading — Design
 
-**Status:** `In progress` · **Owner:** Developer · **FSD:** — · **Checked against:** no FSD (personal project) · **FE guide:** — · **Depends on:** Steady signal, Shariah stocks, Live record
+**Status:** `Built` · **Owner:** Developer · **FSD:** — · **Checked against:** no FSD (personal project) · **FE guide:** — · **Depends on:** Steady signal, Shariah stocks, Live record
 
 ## 1. What it is for
 
@@ -96,7 +96,7 @@ twice.
 
 | # | Task | FSD | Role | Status | Jira | PR | Merged |
 |---|---|---|---|---|---|---|---|
-| 1 | Engine, broker interface and the paper broker | — | BE | In progress | — | — | — |
-| 2 | Tables, migration and the daily run after each price update | — | BE | In progress | — | — | — |
-| 3 | API endpoints | — | BE | In progress | — | — | — |
-| 4 | Paper Trading page, tips and Guide entries | — | BE | In progress | — | — | — |
+| 1 | Engine, broker interface and the paper broker | — | BE | Built | — | #21 | 2026-12-26 |
+| 2 | Tables, migration and the daily run after each price update | — | BE | Built | — | #21 | 2026-12-26 |
+| 3 | API endpoints | — | BE | Built | — | #21 | 2026-12-26 |
+| 4 | Paper Trading page, tips and Guide entries | — | BE | Built | — | #21 | 2026-12-26 |

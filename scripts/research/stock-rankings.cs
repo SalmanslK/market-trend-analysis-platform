@@ -42,6 +42,10 @@ using MarketAnalytics.Domain.ValueObjects;
 //   returns (International Industries +69.9% a year, 43 "splits" for Millat Tractors). StockSplitAdjuster now removes
 //   one-day spikes first and counts a jump only when the price was steady for the 5 days before it and stays steady
 //   for the 5 days after (within 10% of the middle value). Everything else unchanged.
+// LATER CHANGE (Dec 25 2026, for paper trading, after the published run): StockSplitAdjuster also accepts a
+//   fall of more than 10% for each weekday it took, with no other jump in the 5 days before or after, so a split
+//   during a fast rise or fall is not missed. The published
+//   ranking was not rerun; a rerun can differ slightly.
 // Output: console report, and frontend/public/data/stock-rankings.json for the Rankings page.
 // Usage: dotnet run stock-rankings.cs
 

@@ -470,7 +470,8 @@ read. Changing the selection = edit the list + a migration.
 - **Splits and bonus issues** (`StockSplitAdjuster`): Sarmaaya gives share prices as traded, so a 5-for-1 split looks
   like -80%. A move below -15% or above +18% (beyond PSX's daily limits) counts as one when the trading days are at
   most 7 days apart, the price was at least Rs 20, and the price is steady (within 10% of the middle) for the 5 days
-  before and after; one-day spikes are removed first. For stocks the updater always fetches the full history and
+  before and after, or no other such move is among them and it is
+  a fall of more than 10% for each weekday it took (a split during a fast rise or fall); one-day spikes are removed first. For stocks the updater always fetches the full history and
   stores it adjusted, so a new split rescales everything once. Funds, indices, gold and the dollar are untouched.
   A new jump is held back until five prices exist from it on, so the share's page stands still for four trading days
   after a split; before that, a split and a few days of wrong prices look the same.

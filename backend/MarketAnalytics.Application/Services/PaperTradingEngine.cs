@@ -212,7 +212,11 @@ public class PaperTradingEngine
         holding.Cost *= factor;
         holding.LastPrice = priceNow;
         if (holding.Shares == 0)
+        {
             account.Holdings.Remove(holding);
+            foreach (var order in account.Orders.Where(o => o.InstrumentId == holding.InstrumentId).ToList())
+                account.Orders.Remove(order);
+        }
         account.Trades.Add(new PaperTrade
         {
             InstrumentId = holding.InstrumentId,

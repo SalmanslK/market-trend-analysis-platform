@@ -34,7 +34,7 @@ spell would make the record look better than it was.
 
 - **After each price update** (the Worker's, and the refresh button's) `PaperTrader.RunAsync` works through every
   trading day not yet done, oldest first. Trading days are the KMI-30's. The first run opens the account on the latest
-  day.
+  day that need not wait for a price (below).
 - **A day is worked out only when its prices are final:** the index and every share have been downloaded successfully
   since 6 pm Pakistan time that day, and every share has a price for it. A share that downloaded but still has no price
   after four later trading days counts as not traded (suspended). A failed download makes the account wait, however
@@ -45,7 +45,8 @@ spell would make the record look better than it was.
 - **A move larger than PSX allows in a day** (`StockSplitAdjuster.IsJump`) is a source error or a split. The price
   update leaves the prices from the jump on out until there are five of them, enough to see whether the new level is
   steady: a split the account has followed can't be undone. A jump that stays unadjusted counts as no price that day,
-  and so do the days up to a second jump within five. The index's days wait in the same way.
+  and so do the days up to a second jump within five. The index's days wait in the same way, and those
+  between two jumps are left out as trading days.
 - **Split or large bonus issue** (a move beyond -15% or +18%)**:** the price update rescales the share's whole history. The saved holding is rescaled the
   same way, the part of a share left over is paid out in cash, and the trade list says so.
 - **A share taken off the list while held** is still downloaded, valued and sold, but not bought again. It never makes
@@ -86,7 +87,8 @@ twice.
 - Every order is assumed to fill at the close. On a day locked at its price limit a real one might not.
 - A split during a suspension of more than 7 days is not recognised by `StockSplitAdjuster`, so it would look like a
   large loss.
-- A bonus issue too small to stand out from ordinary moves (up to about 17%) is not recognised either: the share looks
+- A bonus issue too small to stand out from ordinary moves (up to about 17%, or somewhat more when days are missing
+  or prices are moving fast) is not recognised either: the share looks
   as if it fell, and the 10% stop can sell it.
 - On the day of a split, the share's own small move that day is counted as part of the split.
 

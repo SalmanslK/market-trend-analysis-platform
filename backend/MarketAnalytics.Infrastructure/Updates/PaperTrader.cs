@@ -88,12 +88,14 @@ public class PaperTrader
             return 0;
         }
 
-        // An index price that jumped is a source error not yet corrected; its days wait like a share's
-        var index = StockSplitAdjuster.WithoutUnconfirmedJump(await LoadAsync(benchmark.Id, cancellationToken));
+        // An index price that jumped is a source error not yet corrected: its days wait like a share's, and are left
+        // out when the index came back
+        var indexPrices = StockSplitAdjuster.WithoutUnconfirmedJump(await LoadAsync(benchmark.Id, cancellationToken));
+        var wrong = StockSplitAdjuster.BetweenJumps(indexPrices);
+        var index = indexPrices.Where((_, i) => !wrong.Contains(i)).ToList();
         var final = LastFinalDate(utcNow);
-        var days = index.Select(p => p.DateTime.Date).Where(d => d <= final).ToList();
-        var finalDays = days;
-        days = account is null ? days.TakeLast(1).ToList() : days.Where(d => d > account.LastDate).ToList();
+        var finalDays = index.Select(p => p.DateTime.Date).Where(d => d <= final).ToList();
+        var days = finalDays.Where(d => account is null || d > account.LastDate).ToList();
         if (days.Count == 0)
             return 0;
 
@@ -102,7 +104,13 @@ public class PaperTrader
             shares[instrument.Id] = new ShareHistory(await LoadAsync(instrument.Id, cancellationToken), _indicators, mayBuy: instrument.IsActive && symbols.Contains(instrument.Symbol));
 
         // A share taken off the list never makes the account wait: its source may be gone for good
-        var ids = instruments.Where(i => i.IsActive).Select(i => i.Id).ToList();
+        var ids = instruments.Where(i => i.IsActive && (i.Symbol == BenchmarkSymbol || symbols.Contains(i.Symbol))).Select(i => i.Id).ToList();
+        bool WaitsForPrice(DateTime day) =>
+            finalDays.Count(d => d > day) < WaitTradingDays && shares.Any(s => ids.Contains(s.Key) && !s.Value.HasPrice(day));
+
+        // The account opens on the latest day that need not wait, so a suspended share can't keep it from opening
+        if (account is null)
+            days = days.Where(d => !WaitsForPrice(d)).TakeLast(1).ToList();
         var lastDownloads = await _dbContext.DataUpdateLogs
             .Where(l => ids.Contains(l.InstrumentId) && l.Status == UpdateStatus.Success)
             .GroupBy(l => l.InstrumentId)
@@ -122,7 +130,7 @@ public class PaperTrader
                 break;
             }
 
-            if (finalDays.Count(d => d > day) < WaitTradingDays && shares.Any(s => ids.Contains(s.Key) && !s.Value.HasPrice(day)))
+            if (WaitsForPrice(day))
             {
                 _logger.LogInformation("The paper account waits for every share's price for {Date:yyyy-MM-dd}", day);
                 break;
@@ -177,14 +185,11 @@ public class PaperTrader
 
         public ShareHistory(List<PriceDataPoint> prices, IIndicatorCalculationService indicators, bool mayBuy)
         {
-            var jumps = Enumerable.Range(1, Math.Max(0, prices.Count - 1))
-                .Where(i => StockSplitAdjuster.IsJump(prices[i].Price / prices[i - 1].Price)).ToList();
+            var wrong = StockSplitAdjuster.BetweenJumps(prices);
             for (int i = 0; i < prices.Count; i++)
             {
-                // Between two jumps a few days apart the price is wrong, though it doesn't jump on those days
-                var last = jumps.FindLastIndex(j => j <= i);
-                var wrong = last >= 0 && (jumps[last] == i || (last + 1 < jumps.Count && jumps[last + 1] - jumps[last] < StockSplitAdjuster.Window));
-                _closes[prices[i].DateTime.Date] = (prices[i].Price, !wrong);
+                var jumped = i > 0 && StockSplitAdjuster.IsJump(prices[i].Price / prices[i - 1].Price);
+                _closes[prices[i].DateTime.Date] = (prices[i].Price, !jumped && !wrong.Contains(i));
             }
 
             var daily = SignalHistory.TechnicalScores(indicators, prices);

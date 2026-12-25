@@ -139,7 +139,17 @@ public class MarketDataUpdater
         var since = isStock ? null : instrument.Type == InstrumentType.StockIndex ? latestDate?.AddDays(-1) : latestDate;
         var newDataList = (await fetcher.FetchHistoricalDataAsync(url, instrument.Symbol, since)).ToList();
         if (isStock)
-            newDataList = StockSplitAdjuster.Adjust(StockSplitAdjuster.WithoutUnconfirmedJump(newDataList)).Prices;
+        {
+            var confirmed = StockSplitAdjuster.WithoutUnconfirmedJump(newDataList);
+            if (confirmed.Count > 0 && newDataList.Where(p => p.Price > 0).Max(p => p.DateTime) > confirmed[^1].DateTime)
+            {
+                // A day held back may be stored already, from a price read before its close
+                var heldBack = confirmed[^1].DateTime;
+                _dbContext.PricePoints.RemoveRange(await _dbContext.PricePoints
+                    .Where(p => p.InstrumentId == instrument.Id && p.DateTime > heldBack).ToListAsync(cancellationToken));
+            }
+            newDataList = StockSplitAdjuster.Adjust(confirmed).Prices;
+        }
 
         if (newDataList.Count == 0)
         {

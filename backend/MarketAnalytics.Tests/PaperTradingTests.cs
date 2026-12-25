@@ -361,6 +361,35 @@ public class PaperTradingTests
     }
 
     [Fact]
+    public async Task Run_OpensThoughAShareIsSuspended()
+    {
+        var store = new Store();
+        for (int day = History + 1; day <= History + 6; day++) store.AddDay(day, without: "MEBL");
+        // The latest day with four trading days after it
+        Assert.Equal(1, await store.Run(History + 6));
+        using (var db = store.Db())
+            Assert.Equal(Date(History + 2), (await store.Trader(db).GetAsync()).StartDate);
+        store.AddDay(History + 7, without: "MEBL");
+        Assert.Equal(1, await store.Run(History + 7));
+    }
+
+    [Fact]
+    public async Task Run_LeavesOutDaysOnWhichTheIndexWasWrong()
+    {
+        var store = new Store();
+        await store.Run(History);
+        for (int day = History + 1; day <= History + 8; day++) store.AddDay(day);
+        using (var db = store.Db())
+        {
+            foreach (var p in db.PricePoints.Where(p => p.InstrumentId == 100 && (p.DateTime == Date(History + 2) || p.DateTime == Date(History + 3)))) p.Price *= 2;
+            db.SaveChanges();
+        }
+        Assert.Equal(6, await store.Run(History + 8));
+        using var after = store.Db();
+        Assert.True((await store.Trader(after).GetAsync()).BenchmarkChange < 5);
+    }
+
+    [Fact]
     public async Task Run_WaitsWhenTheIndexJumped()
     {
         var store = new Store();
@@ -421,6 +450,34 @@ public class PaperTradingTests
     }
 
     [Fact]
+    public void ASplitDuringAFastRunIsStillASplit()
+    {
+        var day = 0;
+        var prices = new[] { 84m, 86, 90, 95, 100, 50, 51, 50, 51, 52 }.Select(p => new PriceDataPoint(Day0.AddDays(day++), p));
+        var (adjusted, count) = StockSplitAdjuster.Adjust(prices);
+        Assert.Equal(1, count);
+        Assert.Equal(new[] { 42m, 43, 45, 47.5m, 50, 50, 51, 50, 51, 52 }, adjusted.Select(p => p.Price));
+
+        // DG Khan Cement, December 2008: the same kind of fall over days the source leaves out is a real loss
+        DateTime[] days = { new(2008, 12, 15), new(2008, 12, 16), new(2008, 12, 17), new(2008, 12, 18), new(2008, 12, 23), new(2008, 12, 24), new(2008, 12, 26), new(2008, 12, 29), new(2008, 12, 30) };
+        var fall = new[] { 39.28m, 39.28m, 35.46m, 33.69m, 27.45m, 24.78m, 23.55m, 22.38m, 21.27m }.Select((p, i) => new PriceDataPoint(days[i], p));
+        Assert.Equal(0, StockSplitAdjuster.Adjust(fall).Adjustments);
+    }
+
+    [Fact]
+    public void Split_ThatLeavesNoWholeShareDropsItsWaitingSale()
+    {
+        var account = PaperTradingEngine.Open(Day0);
+        var holding = new PaperHolding { InstrumentId = A, Shares = 3, Cost = 10, LastPrice = 10, LastDate = Day0 };
+        account.Holdings.Add(holding);
+        account.Orders.Add(new PaperOrder { InstrumentId = A, Side = PaperSide.Sell });
+        PaperTradingEngine.Rescale(account, holding, priceNow: 100, Day0.AddDays(1));
+        Assert.Empty(account.Holdings);
+        Assert.Empty(account.Orders);
+        Assert.Equal(PaperTradingEngine.StartCash + 30, account.Cash);
+    }
+
+    [Fact]
     public async Task Run_DoesNotTradeAtBadPricesThatLastTwoDays()
     {
         var store = new Store();
@@ -462,11 +519,15 @@ public class PaperTradingTests
         var account = PaperTradingEngine.Open(Day0);
         account.Holdings.Add(new PaperHolding { InstrumentId = 2, Shares = 10, Cost = 50, LastPrice = 50, LastDate = Day0, BoughtOn = Day0 });
         db.PaperAccounts.Add(account);
+        // This share's last day was stored before the close; its final price jumped, so the day is held back
+        db.Instruments.Add(new Instrument { Id = 4, Symbol = "JUMP", Type = InstrumentType.Stock, DataSourceType = DataSourceType.JsonApi, DataSourceUrl = "https://jump.test/p" });
+        db.PricePoints.Add(new PricePoint { InstrumentId = 4, DateTime = Day0.AddDays(1), Price = 91 });
         db.SaveChanges();
 
         // The index's last stored day was read before the close; the day before it must stay as it was
         const string prices = "{\"response\":[{\"date\":\"2026-01-05\",\"price\":90},{\"date\":\"2026-01-06\",\"price\":103}]}";
-        using var http = new HttpClient(new PriceSource(new() { ["index.test"] = prices, ["held.test"] = prices, ["gone.test"] = prices }));
+        const string jump = "{\"response\":[{\"date\":\"2026-01-05\",\"price\":90},{\"date\":\"2026-01-06\",\"price\":45}]}";
+        using var http = new HttpClient(new PriceSource(new() { ["index.test"] = prices, ["held.test"] = prices, ["gone.test"] = prices, ["jump.test"] = jump }));
         var updater = new MarketDataUpdater(db,
             new InstrumentDataFetcherFactory(
                 new JsonApiDataFetcher(http, NullLogger<JsonApiDataFetcher>.Instance),
@@ -477,10 +538,11 @@ public class PaperTradingTests
             NullLogger<MarketDataUpdater>.Instance);
         var results = await updater.UpdateAllAsync();
 
-        Assert.Equal(new[] { "HELD", "KMI30" }, results.Select(r => r.Symbol));
+        Assert.Equal(new[] { "HELD", "JUMP", "KMI30" }, results.Select(r => r.Symbol));
         Assert.All(results, r => Assert.Null(r.Error));
         Assert.Equal(new[] { 100m, 103 }, db.PricePoints.Where(p => p.InstrumentId == 1).OrderBy(p => p.DateTime).Select(p => p.Price));
         Assert.Equal(new[] { 90m, 103 }, db.PricePoints.Where(p => p.InstrumentId == 2).OrderBy(p => p.DateTime).Select(p => p.Price));
+        Assert.Equal(new[] { 90m }, db.PricePoints.Where(p => p.InstrumentId == 4).Select(p => p.Price));
     }
 
     [Fact]

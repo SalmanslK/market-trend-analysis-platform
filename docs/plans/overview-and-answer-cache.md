@@ -9,7 +9,7 @@ Built before the Book; this plan was written afterwards from the project's docum
 `[INFERRED]` from [`SETUP_CHECKLIST.md`](../../SETUP_CHECKLIST.md), and `DataCache`, `CacheWarmer`:
 
 - groups the Overview into Markets, Funds and Shariah stocks;
-- keeps slow answers until new data arrives, and refreshes them in the background.
+- keeps slow answers until new data arrives, for 30 minutes at most, and refreshes them in the background.
 
 ## 2. The decision this rests on
 

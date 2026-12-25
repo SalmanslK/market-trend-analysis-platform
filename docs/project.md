@@ -81,11 +81,11 @@ The open questions by state and the open defects by type and source, counted fro
 
 | Defect type | Open |
 |---|---|
-| *None* | 0 |
+| bug | 1 |
 
 | Defect source | Open |
 |---|---|
-| *None* | 0 |
+| code-review | 1 |
 <!-- ledgers:end -->
 
 ### Phases
@@ -103,7 +103,7 @@ no FE guides, and one developer owns everything.
 | Rule-based technical signal and long-term trend | [technical-signal-and-trend](plans/technical-signal-and-trend.md) | — | `Built` | Developer | Prices |
 | Plain-language summaries and the Guide | [plain-language-and-guide](plans/plain-language-and-guide.md) | — | `Built` | Developer | Prices, signals |
 | News collection, news mood and the combined signal | [news-and-combined-signal](plans/news-and-combined-signal.md) | — | `Built` | Developer | Signals |
-| Track Record (backtests) | [track-record](plans/track-record.md) | — | `Built` | Developer | Signals, fund payouts |
+| Track Record (backtests) | [track-record](plans/track-record.md) | — | `Built` | Developer | Signals, news, fund payouts |
 | Portfolio mixes | [portfolio-mixes](plans/portfolio-mixes.md) | — | `Built` | Developer | Fund payouts |
 | Alerts | [alerts](plans/alerts.md) | — | `Built` | Developer | Signals, news |
 | My Holdings | [my-holdings](plans/my-holdings.md) | — | `Built` | Developer | Signals, fund payouts |
@@ -114,8 +114,8 @@ no FE guides, and one developer owns everything.
 
 | Feature | Plan | FE guide | Status | Owner | Depends on |
 |---|---|---|---|---|---|
-| Pre-registered signal research (`scripts/research/`) | [signal-research](plans/signal-research.md) | — | `Built` | Developer | Signals, Track Record |
-| Stronger than cash, shown in the app | [stronger-than-cash](plans/stronger-than-cash.md) | — | `Built` | Developer | Research |
+| Signal research (`scripts/research/`) | [signal-research](plans/signal-research.md) | — | `Built` | Developer | Signals, Track Record |
+| Stronger than cash, shown in the app | [stronger-than-cash](plans/stronger-than-cash.md) | — | `Built` | Developer | Research, fund payouts |
 
 #### Phase 3 — Volumes, history and the brief (PR #9) · `Built`
 
@@ -137,13 +137,13 @@ no FE guides, and one developer owns everything.
 
 | Feature | Plan | FE guide | Status | Owner | Depends on |
 |---|---|---|---|---|---|
-| SBP policy rate and inflation (`/api/economy`), used in the brief | [economy-data](plans/economy-data.md) | — | `Built` | Developer | Market brief |
+| SBP policy rate and inflation (`/api/economy`), used in the brief | [economy-data](plans/economy-data.md) | — | `Built` | Developer | — |
 
 #### Phase 6 — Judging the Live record · `In progress`
 
 | Feature | Plan | FE guide | Status | Owner | Depends on |
 |---|---|---|---|---|---|
-| Live record: each day's signals saved forward, scored after 20 trading days, then judged after a year | [live-record](plans/live-record.md) | — | `In progress` | Developer | Signals |
+| Live record: each day's signals saved forward, scored after 20 trading days, then judged after a year | [live-record](plans/live-record.md) | — | `In progress` | Developer | Signals, stronger than cash |
 
 ### Dependency map
 

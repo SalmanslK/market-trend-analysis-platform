@@ -12,7 +12,7 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 ## 2. The decision this rests on
 
-Plain Python with no packages, so the checks share nothing with the code they check.
+Plain Python with no packages, so the checks share no code with what they check. The technical check starts from the app's cleaned prices, and the news check lists the app's own scores for reading.
 
 ## 9. Tasks
 

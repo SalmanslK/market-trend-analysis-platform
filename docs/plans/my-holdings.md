@@ -8,7 +8,8 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 `[INFERRED]` from [`SETUP_CHECKLIST.md`](../../SETUP_CHECKLIST.md), *Pages*, and `frontend/src/pages/Holdings.tsx`:
 
-- values what you own, with gain, payouts, signals and the stocks, gold and cash split.
+- values what you own, with gain, payouts, signals and the stocks, gold and cash split. Company shares are counted as
+  "Other" there ([D1](../defects.md#open)).
 
 ## 7. Data
 

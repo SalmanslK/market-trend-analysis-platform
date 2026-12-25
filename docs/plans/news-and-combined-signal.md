@@ -13,7 +13,7 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 ## 2. The decision this rests on
 
-No AI: the matched words can be shown. Research found that news describes moves already made and does not predict, so it stays a description; `Features:News` turns it off.
+No AI: the matched words can be shown. Research found that news describes moves already made and does not predict, so it stays a description; `Features:News` hides it in the app, while the Worker goes on collecting.
 
 ## 9. Tasks
 

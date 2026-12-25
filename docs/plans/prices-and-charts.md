@@ -13,7 +13,7 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 ## 2. The decision this rests on
 
-Every calculation reads prices through `PriceHistory`, so the app, the backtests and the alerts agree. Indicators use the full history, then the window is applied.
+Every calculation reads prices through `PriceHistory`, or takes the same steps itself (`MarketAnalyticsService`: `RemoveSpikes`, then `PayoutAdjuster`), so the app, the backtests and the alerts agree. A change to those steps is made in both. Indicators use the full history, then the window is applied.
 
 ## 9. Tasks
 

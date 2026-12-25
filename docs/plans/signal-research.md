@@ -8,11 +8,12 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 `[INFERRED]` from [`SETUP_CHECKLIST.md`](../../SETUP_CHECKLIST.md) and `scripts/research/`:
 
-- tests whether a rule beats holding, with the rule and pass mark committed before the run.
+- tests whether a rule beats holding. The news strategies, policy rate, risk rules and volume tests had their rule and
+  pass mark written down before the run; the earlier comparisons (signals, moving averages, news) did not.
 
 ## 2. The decision this rests on
 
-Held-back years are looked at once. Only "stronger than cash" passed both periods. An idea already tried is listed in [`TRACKER.md`](../../TRACKER.md), *Decided not to do*.
+Held-back years are looked at once. Only "stronger than cash" passed both periods against holding. Volume confirmation passed both against the price-only signal, but still trailed holding. An idea already tried is listed in [`TRACKER.md`](../../TRACKER.md), *Decided not to do*.
 
 ## 9. Tasks
 

@@ -13,7 +13,7 @@ Built before the Book; this plan was written afterwards from the project's docum
 
 ## 2. The decision this rests on
 
-The source gives prices as traded, so a split looks like a crash; `StockSplitAdjuster` tells them apart by fixed rules. The page says these are past records, not picks: today's list leaves out companies that failed.
+The source gives prices as traded, so a split looks like a crash; `StockSplitAdjuster` tells them apart by fixed rules. Those rules were corrected twice after the ranking had been run, and the script's header says so; the ranking criteria were not changed. The page says these are past records, not picks: today's list leaves out companies that failed.
 
 ## 9. Tasks
 

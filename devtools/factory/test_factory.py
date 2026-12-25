@@ -581,7 +581,9 @@ class RepositoryTests(unittest.TestCase):
         self.folder = tempfile.TemporaryDirectory()
         self.root = Path(self.folder.name)
         shutil.copytree(self.template.name, self.root, dirs_exist_ok=True)
-        env = {key: value for key, value in os.environ.items() if key not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT")}
+        # Nor a CI runner's own variables: they name its repository, branch and token, not this throwaway one's.
+        env = {key: value for key, value in os.environ.items()
+               if key not in ("CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT") and not key.startswith(("GITHUB_", "BITBUCKET_"))}
         env["FACTORY_ROOT"] = str(self.root)
         self.env = mock.patch.dict(os.environ, env, clear=True)
         self.env.start()
@@ -1151,6 +1153,17 @@ class RepositoryTests(unittest.TestCase):
             self.assertEqual(self.factory("plan-check", "--base", "origin/dev")[0], 0)
         with mock.patch.dict(os.environ, {"BITBUCKET_BRANCH": "feature/x"}):
             self.assertEqual(self.factory("plan-check", "--base", "origin/dev")[0], 1)
+
+    def test_plan_check_reads_githubs_head_ref_for_a_pull_request_checked_out_detached(self):
+        # Book D213: GitHub checks a pull request out as a detached merge commit; its branch is GITHUB_HEAD_REF.
+        self.planned_branch("feature/x", {"src/X.cs": "x\n"})
+        git(self.root, "checkout", "-q", "--detach")
+        with mock.patch.dict(os.environ, {"BITBUCKET_BRANCH": "", "GITHUB_HEAD_REF": "fix/D12-x"}):
+            self.assertEqual(self.factory("plan-check", "--base", "origin/dev")[0], 0)
+        with mock.patch.dict(os.environ, {"BITBUCKET_BRANCH": "", "GITHUB_HEAD_REF": ""}):
+            code, out = self.factory("plan-check", "--base", "origin/dev")
+        self.assertEqual(code, 1, out)
+        self.assertIn("GITHUB_HEAD_REF", out)
 
     def test_plan_check_cannot_judge_a_detached_head_or_a_missing_base_or_a_bad_setting(self):
         self.planned_branch("feature/x", {"src/X.cs": "x\n"})
@@ -1819,6 +1832,23 @@ class RepositoryTests(unittest.TestCase):
 
 
 @unittest.skipUnless(shutil.which("git"), "needs git")
+class RunnerVariablesTests(unittest.TestCase):
+    def test_a_runners_own_variables_do_not_choose_a_throwaway_repositorys_host(self):
+        # Book D218: GitHub Actions sets GITHUB_REPOSITORY, so every throwaway repository read as a GitHub one there.
+        RepositoryTests.setUpClass()
+        self.addCleanup(RepositoryTests.tearDownClass)
+        for runner in ({"GITHUB_REPOSITORY": "example/none", "GITHUB_TOKEN": "not-a-token"},
+                       {"BITBUCKET_REPO_FULL_NAME": "example/none"}):
+            with self.subTest(runner), mock.patch.dict(os.environ, runner):
+                case = RepositoryTests("factory")
+                case.setUp()
+                try:
+                    self.assertEqual([key for key in runner if key in os.environ], [])
+                    self.assertFalse(factory.uses_github(case.root))
+                finally:
+                    case.tearDown()
+
+
 class SyncPlanTests(unittest.TestCase):
     """
     `book sync-plan`, /book:sync-sources's Phase 0: the SHAs pinned, the last-sync line read from

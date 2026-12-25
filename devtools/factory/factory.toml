@@ -9,7 +9,7 @@
 
 # The Book template version this repository's template-owned files came from. `book upgrade`
 # compares against it and bumps it; never edit it by hand.
-book_version = "1.7.28"
+book_version = "1.7.42"
 base_ref = "origin/main"
 protected_branches = ["main"]
 # Each person's private settings file — outside every repository, never read by a session.

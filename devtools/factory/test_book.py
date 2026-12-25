@@ -146,7 +146,7 @@ email-templates/
 PINNED = {"book-plugins": {"source": {"source": "github", "repo": "owner/book-plugin",
                                           "ref": "v" + book.load_manifest()["plugin_pin"]},
                            "autoUpdate": False}}
-SETTINGS = {"attribution": {"commit": "", "pr": ""}, "extraKnownMarketplaces": PINNED,
+SETTINGS = {"extraKnownMarketplaces": PINNED,
             "enabledPlugins": {"book@book-plugins": True}, "hooks":{"PreToolUse": [{"matcher": MATCHER, "hooks": [
     {"type": "command", "timeout": 30, "command":
      "for py in python3; do exec \"$py\" devtools/factory/hooks/guard.py; done; echo '{\"permissionDecision\":\"deny\"}'"}]}]}}
@@ -302,10 +302,10 @@ class EachCheck(BookCase):
         broken["hooks"]["PreToolUse"][0]["matcher"] = "Edit|Write|Bash"
         self.write(".claude/settings.json", json.dumps(broken))
         self.assertFails(book.n2_settings)
-        broken = json.loads(json.dumps(SETTINGS))
-        broken["attribution"]["commit"] = "Generated with a tool"
-        self.write(".claude/settings.json", json.dumps(broken))
-        self.assertFails(book.n2_settings)
+        # A person's, or the project's, own attribution setting is no business of the Book's.
+        own = dict(json.loads(json.dumps(SETTINGS)), attribution={"commit": "", "pr": ""})
+        self.write(".claude/settings.json", json.dumps(own))
+        self.assertPasses(book.n2_settings)
 
     def test_n2_names_each_way_the_hook_can_fail_open(self):
         # Each is a settings.json whose guard would not run, or would allow when Python is missing.
@@ -349,7 +349,7 @@ class EachCheck(BookCase):
         files = {"devtools/checks/x.py": b"x = 1\n"}
         self.write("devtools/checks/x.py", "x = 1\n")
         (self.root / book_config.LOCK).write_text(book_config.lock_text(files), encoding="utf-8")
-        version = {"book": {"book_version": "1.7.28"}}
+        version = {"book": {"book_version": "1.7.42"}}
 
         def statuses(extra: dict | None = None) -> list[str]:
             ctx = self.ctx()
@@ -366,6 +366,18 @@ class EachCheck(BookCase):
         (self.root / book_config.LOCK).unlink()
         self.assertEqual(statuses(), [book.WRONG], "a lock the Book had and lost")
         self.assertEqual(statuses({"book": {"book_version": "1.5.1"}}), [book.NA], "a Book before 1.6")
+
+    def test_n22_says_why_there_is_no_lock(self):
+        def detail(version: str, name: str = "Acme") -> str:
+            ctx = self.ctx()
+            ctx.config = {**ctx.config, "book": {"book_version": version, "name": name}}
+            [line] = book.n22_book_files(ctx)
+            self.assertEqual(line.status, book.NA)
+            return line.detail
+        self.assertIn("a Book before 1.6", detail("1.5.1"))
+        self.assertIn("none tracked yet", detail("1.7.38"), "an installed Book carries the template folder too")
+        source = self.ctx().manifest["source"]["name"]
+        self.assertIn("the template repository", detail("1.7.38", source), "the boilerplate itself is not an old Book")
 
     def test_n3_guard_mode(self):
         self.assertPasses(book.n3_guard_mode)
@@ -458,6 +470,15 @@ class EachCheck(BookCase):
         skeleton = (book.TEMPLATE_DIR / "skeletons/factory.toml.tmpl").read_text(encoding="utf-8")
         header = skeleton.split("book_version", 1)[0]
         self.assertFalse(book.FILL.search(header), header)
+
+    def test_n10_takes_the_row_closing_the_last_defect_leaves(self):
+        # Book D219: close_defect.py keeps the Open table a table with a *None open* row; N10 read it as a defect.
+        for head in ("| Id | Sev | Status | Type | Source | Defect | Where | Note |",
+                     "| Id | Sev | Status | Defect | Where | Note |"):
+            width = head.count("|") - 1
+            empty = "| " + " | ".join(["*None open*"] + [""] * (width - 1)) + " |"
+            self.write("docs/defects.md", f"# Defects\n\n## Open\n\n{head}\n|{'---|' * width}\n{empty}\n\n## Fixed\n")
+            self.assertPasses(book.n10_ledgers)
 
     def test_n10_takes_a_classified_defect_row_in_the_1_6_shape(self):
         # The 1.6 Open table: Type and Source columns, and the Note says only when the row was found.
@@ -1359,6 +1380,16 @@ class ArchiveFiles(unittest.TestCase):
         self.assertTrue(all(skeletons[rel] == "archive.md.tmpl" for rel in others))
 
 
+class AiGuideTable(unittest.TestCase):
+    def test_no_skill_is_listed_twice_in_the_which_docs_skill_table(self):
+        # Book D202: the table named /book:release-notes twice.
+        for rel in ("AI-DEVELOPMENT-GUIDE.md", "devtools/factory/book-template/skeletons/AI-DEVELOPMENT-GUIDE.md.tmpl"):
+            text = (HERE.parents[1] / rel).read_text(encoding="utf-8")
+            table = text.split("### Which docs skill", 1)[1].split("###", 1)[0]
+            rows = [line.split("|")[1].strip() for line in table.splitlines() if line.startswith("| `/book:")]
+            self.assertEqual(sorted(set(r for r in rows if rows.count(r) > 1)), [], rel)
+
+
 class CiWording(unittest.TestCase):
     def test_no_rule_or_message_calls_ci_suspended(self):
         root = HERE.parents[1]
@@ -2167,10 +2198,45 @@ class Upgrade(unittest.TestCase):
             "[ai_files]\n# `book pr whoami` does not work on GitHub, only Bitbucket.\nowners = []\n", encoding="utf-8")
         config = {"book": {"packs": ["github"]}, "ai_files": {"owners": []}}
         notes = "\n".join(book.stale_advice_notes(folder, config))
-        self.assertIn("is for Bitbucket only", notes)
+        self.assertIn("is for Bitbucket only", notes)  # the factory.toml comment
         self.assertIn("owners is empty on a GitHub Book", notes)
         self.assertEqual(book.stale_advice_notes(folder, {"book": {"packs": ["github"]},
                                                           "ai_files": {"solo": True}})[1:], [])
+        # Book D212: the project's own guide and README are read too, not only factory.toml.
+        (folder / "devtools").mkdir(exist_ok=True)
+        (folder / "AI-DEVELOPMENT-GUIDE.md").write_text(
+            "| `/book:peer-review` | reviews a PR, posts with `book pr` (Bitbucket only) |\n", encoding="utf-8")
+        (folder / "devtools/README.md").write_text(
+            "| `pr open` / `pr-check` / `pr whoami` | The Git host (Bitbucket or GitHub): open a PR |\n", encoding="utf-8")
+        notes = "\n".join(book.stale_advice_notes(folder, {"book": {"packs": []}, "ai_files": {"solo": True}}))
+        self.assertIn("AI-DEVELOPMENT-GUIDE.md line 1", notes)
+        self.assertNotIn("devtools/README.md", notes, "a line that names GitHub is current")
+
+    def test_the_default_diffs_file_is_in_a_worktrees_git_directory_not_the_temporary_folder(self):
+        # Book D200: a worktree's .git is a file, so the 1.7.28 default fell back to the temporary folder.
+        git(self.target, "add", "-A")
+        git(self.target, "commit", "-q", "-m", "Keep the project's edits")
+        worktree = self.base / "wt"
+        git(self.target, "worktree", "add", "-q", "--detach", str(worktree))
+        text, ok = book.upgrade(worktree, book.load_target_config(worktree), self.manifest(), self.template,
+                                False, book.real_runner, None)
+        self.assertTrue(ok)
+        shown = text.splitlines()[0].split("; the BEHIND and NEW diffs are written to ", 1)[1]
+        self.assertIn(".git", Path(shown).parts, shown)  # the git directory, not the temporary-folder default
+        self.assertTrue(shown.endswith("book-upgrade-1.1.0.diff"), shown)
+        self.assertTrue((worktree / shown).is_file() or Path(shown).is_file(), shown)
+
+    def test_guard_paths_for_folders_the_project_does_not_have_are_named(self):
+        # Book D214: a non-.NET project kept the migration paths its first install wrote.
+        folder = self.base / "guards"
+        (folder / "src").mkdir(parents=True)
+        config = {"guard": {"applied": ["src/App.Persistence/Migrations/*.cs"],
+                            "never_by_hand": ["src/App.Persistence/Migrations/*ModelSnapshot.cs", "src/*.cs"]}}
+        notes = "\n".join(book.stale_guard_path_notes(folder, config))
+        self.assertIn("2 path(s)", notes)
+        self.assertIn("Migrations/*.cs", notes)
+        (folder / "src/App.Persistence/Migrations").mkdir(parents=True)
+        self.assertEqual(book.stale_guard_path_notes(folder, config), [], "the folder exists: nothing to name")
 
     def test_merge_gitignore_takes_a_path_given_as_a_string(self):
         # Book D195: run by hand with a str it crashed on `.read_bytes`.
@@ -2197,6 +2263,16 @@ class Upgrade(unittest.TestCase):
         book.upgrade(self.target, book.load_target_config(self.target), self.manifest(), self.template,
                      False, book.real_runner, elsewhere)
         self.assertTrue(elsewhere.is_file())
+
+    def test_the_diffs_file_is_named_when_the_target_is_spelled_another_way(self):
+        # Book D215: a target that resolves to another spelling (an 8.3 short name such as SALMAN~1 on Windows,
+        # a symlink, a "..") made the report fail with "is not in the subpath" instead of naming the diff file.
+        spelled = self.base / "target" / ".." / "target"
+        text, ok = book.upgrade(spelled, book.load_target_config(spelled), self.manifest(), self.template,
+                                False, book.real_runner, None)
+        self.assertTrue(ok)
+        shown = text.splitlines()[0].split("; the BEHIND and NEW diffs are written to ", 1)[1]
+        self.assertEqual(shown, ".git/book-upgrade-1.1.0.diff")
 
     def test_an_unchanged_template_copy_file_the_template_dropped_is_removed_by_apply(self):
         # Book D79: nothing reads the project's copy of the template, so an unchanged dropped file is no decision.

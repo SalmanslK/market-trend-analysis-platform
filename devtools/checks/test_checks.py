@@ -186,6 +186,63 @@ class CommitMessageTests(unittest.TestCase):
         found = self.problems("Add the widget\n\n\U0001F916 Generated with [Claude Code](https://claude.com/claude-code)\n")
         self.assertTrue(any("attribution" in p for p in found))
 
+    def test_a_project_that_allows_attribution_takes_the_tools_own_trailer_and_no_other(self):
+        message = "Add the widget\n\n🤖 Generated with Claude Code\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"
+        self.assertEqual(commit_msg.problems(message, "chore/x", None, False), [])
+        self.assertTrue(commit_msg.problems(message, "chore/x", None, True))
+        found = commit_msg.problems(message + "Signed-off-by: T <t@example.invalid>\n", "chore/x", None, False)
+        self.assertEqual(len(found), 1)
+        self.assertIn("Signed-off-by", found[0])
+        self.assertNotIn("Co-Authored-By", found[0])
+
+    def test_a_trailer_that_only_mentions_a_tool_is_refused_where_attribution_is_allowed(self):
+        for line in ("Signed-off-by: Claude <claude@example.invalid>", "Fixes: cursor paging",
+                     "Reviewed-by: T <t@openai.com>", "Refs: the AI guide",
+                     "Co-Authored-By: T <t@openai.com>", "Reviewed-by: T <noreply@anthropic.com>",
+                     "Co-Authored-By: T <t@example.invalid>"):
+            found = commit_msg.problems(f"Add the widget\n\n{line}\n", "chore/x", None, False)
+            self.assertEqual(len(found), 1, line)
+            self.assertIn(line.split(":")[0], found[0])
+
+    def test_the_lines_ai_tools_add_pass_where_attribution_is_allowed(self):
+        for line in ("Co-Authored-By: Claude Opus <noreply@anthropic.com>",
+                     "Co-authored-by: Copilot <copilot@users.noreply.github.com>",
+                     "Co-authored-by: Cursor <cursoragent@cursor.com>",
+                     "Co-authored-by: aider (gpt-4) <noreply@example.invalid>",
+                     "Co-authored-by: opencode <noreply@opencode.ai>",
+                     "Co-Authored-By: CodeRabbit <noreply@coderabbit.ai>",
+                     "Co-Authored-By: Sonnet <noreply@anthropic.com>", "Co-Authored-By: <noreply@anthropic.com>",
+                     "Generated-by: ChatGPT", "Assisted-by: Claude",
+                     "Claude-Session: https://claude.ai/code/session_1"):
+            message = f"Add the widget\n\n{line}\n"
+            self.assertEqual(commit_msg.problems(message, "chore/x", None, False), [], line)
+            self.assertTrue(commit_msg.problems(message, "chore/x", None, True), line)
+
+    def test_a_hyphenated_credit_follows_the_projects_attribution_setting(self):
+        for line in ("Made-with: Cursor", "Made-With: Cursor", "Generated-with: Claude", "Written-by: ChatGPT",
+                     "Authored-by: Codex", "created-with: Copilot", "Assisted-with: Gemini"):
+            message = f"Add the widget\n\n{line}\n"
+            self.assertEqual(commit_msg.problems(message, "chore/x", None, False), [], line)
+            self.assertTrue(commit_msg.problems(message, "chore/x", None, True), line)
+        self.assertEqual(self.problems("Add the widget\n\nMade-with: care.\n"), [])
+        for prose in ("created-by columns hold the cursor", "Generated-by header is dropped from the OpenAI client",
+                      "Made-by-hand fixtures replace the cursor mocks"):
+            self.assertEqual(self.problems(f"Add the widget\n\n{prose}\n"), [], prose)
+        person = "Add the widget\n\nWritten-by: T <t@example.invalid>\n"
+        self.assertTrue(commit_msg.problems(person, "chore/x", None, False))
+
+    def test_attribution_is_allowed_unless_the_project_refuses_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / "devtools" / "factory" / "factory.toml"
+            config.parent.mkdir(parents=True)
+            for text, refused in (("", False), ('[commits]\nattribution = "allow"\n', False),
+                                  ('[commits]\nattribution = "refuse"\n', True)):
+                config.write_text(text, encoding="utf-8")
+                self.assertEqual(commit_msg.refuses_attribution(Path(folder)), refused, text)
+            config.write_text('[commits]\nattribution = "no"\n', encoding="utf-8")
+            with self.assertRaises(SystemExit):
+                commit_msg.refuses_attribution(Path(folder))
+
     def test_a_trailer_before_prose_is_still_refused(self):
         found = self.problems("Add the widget\n\nSigned-off-by: T <t@example.invalid>\nMore prose here.\n")
         self.assertTrue(any("trailer" in p and "Signed-off-by" in p for p in found))
@@ -300,8 +357,9 @@ class CommitMessageRangeTests(RepoTestCase):
         self.repo.commit(message)
         return self.repo.git("rev-parse", "HEAD").strip()
 
-    def run_ci(self, revisions: str = "main..HEAD", branch: str = "chore/x") -> subprocess.CompletedProcess:
-        env = {**os.environ, "BITBUCKET_BRANCH": branch}
+    def run_ci(self, revisions: str = "main..HEAD", branch: str = "chore/x",
+               variable: str = "BITBUCKET_BRANCH") -> subprocess.CompletedProcess:
+        env = {**os.environ, "BITBUCKET_BRANCH": "", "GITHUB_HEAD_REF": "", variable: branch}
         return subprocess.run([sys.executable, str(HERE / "check-commit-msg.py"), "--commits", revisions],
                               cwd=self.repo.root, env=env, capture_output=True, text=True, encoding="utf-8",
                               errors="replace")
@@ -318,6 +376,12 @@ class CommitMessageRangeTests(RepoTestCase):
         self.commit_with_the_rule("Add the widget")
         done = self.run_ci()
         self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_github_pull_request_build_names_its_branch_in_github_head_ref(self):
+        # Book D213: a detached checkout has no branch; without GITHUB_HEAD_REF the fix-branch id rule is off.
+        self.commit_with_the_rule("Fix the login")
+        self.assertEqual(self.run_ci(branch="fix/login", variable="GITHUB_HEAD_REF").returncode, 1)
+        self.assertEqual(self.run_ci(branch="chore/login", variable="GITHUB_HEAD_REF").returncode, 0)
 
     def test_a_bad_message_in_the_range_fails_naming_its_commit(self):
         self.commit_with_the_rule("Add the widget")
@@ -2806,6 +2870,18 @@ class SelfTestRunnerTests(unittest.TestCase):
         code, output = self.run_runner({"test_a.py": crashing})
         self.assertEqual(code, 1, output)
         self.assertIn("FAILED", output)
+        # Book D211: a shard that never finished is said to be cut off, not reported as a test that failed.
+        self.assertIn("INTERRUPTED: shard", output)
+        self.assertIn("not a test that failed", output)
+
+    def test_alive_knows_this_process_and_not_a_gone_one(self):
+        # Book D210: a shard stops when its runner is gone; it asks this, and os.kill(pid, 0) would end a process on Windows.
+        runner = load("run-self-tests")
+        self.assertTrue(runner.alive(os.getpid()))
+        gone = subprocess.Popen([sys.executable, "-c", "pass"])
+        gone.wait()
+        self.assertFalse(runner.alive(gone.pid))
+        self.assertFalse(runner.alive(0))
 
     def test_a_module_that_cannot_import_fails_the_run(self):
         code, output = self.run_runner({"test_a.py": self.PASSING, "test_b.py": "import no_such_module_here\n"})

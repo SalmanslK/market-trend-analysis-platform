@@ -34,7 +34,7 @@ public static class StockSplitAdjuster
         {
             var (before, after) = (sorted[i - 1], sorted[i]);
             var ratio = after.Price / before.Price;
-            isSplit[i] = (ratio < Down || ratio > Up)
+            isSplit[i] = IsJump(ratio)
                 && before.Price >= MinPrice
                 && after.DateTime - before.DateTime <= MaxGap
                 && IsSteady(sorted, Math.Max(0, i - Window), i, before.Price)
@@ -51,6 +51,22 @@ public static class StockSplitAdjuster
         }
         return (result.ToList(), isSplit.Count(s => s));
     }
+
+    /// <summary>
+    /// Leaves out the newest price when it jumped more than PSX allows in a day. With no later price, a split and a
+    /// one-day glitch look the same; the next trading day's price tells them apart, and this one is then taken in.
+    /// </summary>
+    public static List<PriceDataPoint> WithoutUnconfirmedJump(IEnumerable<PriceDataPoint> prices)
+    {
+        var sorted = PriceDataCleaner.RemoveSpikes(prices);
+        // Repeated, because the good price after a glitch is a jump too: leaving out only that would keep the glitch
+        while (sorted.Count > 1 && IsJump(sorted[^1].Price / sorted[^2].Price))
+            sorted.RemoveAt(sorted.Count - 1);
+        return sorted;
+    }
+
+    /// <summary>True for a change between two closes that is more than PSX allows in a day.</summary>
+    public static bool IsJump(decimal ratio) => ratio < Down || ratio > Up;
 
     /// <summary>True when the price sits within 10% of the middle of prices[from..to).</summary>
     private static bool IsSteady(List<PriceDataPoint> prices, int from, int to, decimal price)

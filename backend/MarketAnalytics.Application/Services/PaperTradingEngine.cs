@@ -18,11 +18,9 @@ public class PaperTradingEngine
     public const decimal StartCash = 1_000_000m;
     public const decimal DefaultFeePercent = BacktestService.DefaultCostPercent;
     public const decimal MaxFeePercent = 5m;
+    /// <summary>Of the account's value when the purchase is decided.</summary>
     public const decimal MaxPositionShare = 0.10m;
     public const decimal StopLoss = 0.10m;
-
-    // Below this a changed price is a small correction by the source, not a split
-    private const decimal SplitThreshold = 0.02m;
 
     private readonly ITradeBroker _broker;
 
@@ -203,7 +201,8 @@ public class PaperTradingEngine
     public static void Rescale(PaperAccount account, PaperHolding holding, decimal priceNow, DateTime day)
     {
         var factor = priceNow / holding.LastPrice;
-        if (Math.Abs(factor - 1) < SplitThreshold)
+        // Anything smaller is a correction by the source, which the split adjustment never makes
+        if (!StockSplitAdjuster.IsJump(factor))
             return;
 
         var exact = holding.Shares / factor;

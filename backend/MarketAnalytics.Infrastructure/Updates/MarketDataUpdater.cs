@@ -134,9 +134,11 @@ public class MarketDataUpdater
         // adjusted history is stored again (the source gives prices as traded)
         var isStock = instrument.Type == InstrumentType.Stock;
         var url = latestDate == null || isStock ? FullHistoryUrl(instrument.DataSourceUrl) : instrument.DataSourceUrl;
-        var newDataList = (await fetcher.FetchHistoricalDataAsync(url, instrument.Symbol, isStock ? null : latestDate)).ToList();
+        // An index's last stored day is read again, in case it was first stored before the market closed
+        var since = isStock ? null : instrument.Type == InstrumentType.StockIndex ? latestDate?.AddDays(-1) : latestDate;
+        var newDataList = (await fetcher.FetchHistoricalDataAsync(url, instrument.Symbol, since)).ToList();
         if (isStock)
-            newDataList = StockSplitAdjuster.Adjust(newDataList).Prices;
+            newDataList = StockSplitAdjuster.Adjust(StockSplitAdjuster.WithoutUnconfirmedJump(newDataList)).Prices;
 
         if (newDataList.Count == 0)
         {

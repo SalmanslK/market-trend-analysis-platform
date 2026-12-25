@@ -24,7 +24,7 @@ spell would make the record look better than it was.
 | Buy | The steady signal says Buy or Strong Buy and the share is not held |
 | Sell | The steady signal says Sell or Strong Sell, or the close is 10% or more below the buying price |
 | After a 10% stop | No new purchase until the signal has stopped saying Buy at least once |
-| Size | At most 10% of the account when bought; never adds to a holding. Strongest score first when cash is short |
+| Size | At most 10% of the account's value at the time of the decision; never adds to a holding. Strongest score first when cash is short |
 | Timing | Decided at one day's close, traded at the next day's close |
 | Cost | 0.5% of every purchase and sale; the user can change it (0 to 5%), for later trades only |
 | Settlement | Money from a sale can be spent from the next trading day (T+1) |
@@ -35,15 +35,18 @@ spell would make the record look better than it was.
 - **After each price update** (the Worker's, and the refresh button's) `PaperTrader.RunAsync` works through every
   trading day not yet done, oldest first. Trading days are the KMI-30's. The first run opens the account on the latest
   day.
-- **A day is worked out only when its prices are final:** after 6 pm Pakistan time on the day itself, and once all ten
-  shares have a price for it, or two days later if one still has none (a suspended share).
+- **A day is worked out only when its prices are final:** the index and every share have been downloaded successfully
+  since 6 pm Pakistan time that day, and every share has a price for it. A share that downloaded but still has no price
+  two days later counts as not traded (suspended). A failed download makes the account wait, however long it takes.
 - **One day:** money from the last day's sales settles; the orders decided at the previous close are filled; the
   account is valued; new orders are decided.
 - **No price that day:** a sale waits for the next day; a purchase is dropped.
-- **A move larger than PSX allows in a day** (`StockSplitAdjuster.Down`/`Up`) counts as no price that day, because it
-  is either a source error or an unadjusted split.
-- **Split or bonus issue:** the price update rescales the share's whole history. The saved holding is rescaled the
+- **A move larger than PSX allows in a day** (`StockSplitAdjuster.IsJump`) is a source error or a split. The price
+  update leaves such a newest price out until the next day's price shows which; if it stays unadjusted, it counts as no
+  price that day.
+- **Split or large bonus issue** (a move beyond -15% or +18%)**:** the price update rescales the share's whole history. The saved holding is rescaled the
   same way, the part of a share left over is paid out in cash, and the trade list says so.
+- **A share taken off the list while held** is valued and sold as usual, but not bought again.
 - **Two writers at once** (Worker and button): each day has a unique row, so the second write fails as a whole and is
   tried again, finding nothing left to do.
 
@@ -78,6 +81,9 @@ twice.
 - Every order is assumed to fill at the close. On a day locked at its price limit a real one might not.
 - A split during a suspension of more than 7 days is not recognised by `StockSplitAdjuster`, so it would look like a
   large loss.
+- A bonus issue too small to stand out from ordinary moves (up to about 17%) is not recognised either: the share looks
+  as if it fell, and the 10% stop can sell it.
+- On the day of a split, the share's own small move that day is counted as part of the split.
 
 ## 9. Tasks
 

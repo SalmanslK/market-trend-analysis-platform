@@ -5,6 +5,7 @@ using MarketAnalytics.Application.Interfaces.IRepositories;
 using MarketAnalytics.Application.Interfaces.Services;
 using MarketAnalytics.Application.Services;
 using MarketAnalytics.Domain.Entities;
+using MarketAnalytics.Domain.Enums;
 using MarketAnalytics.Domain.ValueObjects;
 using MarketAnalytics.Infrastructure.Data;
 
@@ -72,8 +73,10 @@ public class PaperTrader
             .SingleOrDefaultAsync(cancellationToken);
 
         var symbols = TrackedStocks.All.Select(s => s.Symbol).ToList();
+        // A share taken off the list is still valued and sold, but not bought again
+        var owned = account is null ? new List<int>() : account.Holdings.Select(h => h.InstrumentId).Union(account.Orders.Select(o => o.InstrumentId)).ToList();
         var instruments = await _dbContext.Instruments.AsNoTracking()
-            .Where(i => i.IsActive && (i.Symbol == BenchmarkSymbol || symbols.Contains(i.Symbol)))
+            .Where(i => (i.IsActive && (i.Symbol == BenchmarkSymbol || symbols.Contains(i.Symbol))) || owned.Contains(i.Id))
             .ToListAsync(cancellationToken);
         var benchmark = instruments.SingleOrDefault(i => i.Symbol == BenchmarkSymbol);
         if (benchmark is null)
@@ -91,12 +94,28 @@ public class PaperTrader
 
         var shares = new Dictionary<int, ShareHistory>();
         foreach (var instrument in instruments.Where(i => i.Symbol != BenchmarkSymbol))
-            shares[instrument.Id] = new ShareHistory(await LoadAsync(instrument.Id, cancellationToken), _indicators);
+            shares[instrument.Id] = new ShareHistory(await LoadAsync(instrument.Id, cancellationToken), _indicators, mayBuy: symbols.Contains(instrument.Symbol));
+
+        var ids = instruments.Where(i => i.IsActive).Select(i => i.Id).ToList();
+        var lastDownloads = await _dbContext.DataUpdateLogs
+            .Where(l => ids.Contains(l.InstrumentId) && l.Status == UpdateStatus.Success)
+            .GroupBy(l => l.InstrumentId)
+            .Select(g => new { Id = g.Key, At = g.Max(l => l.CreatedAt) })
+            .ToDictionaryAsync(l => l.Id, l => l.At, cancellationToken);
 
         var indexCloses = index.ToDictionary(p => p.DateTime.Date, p => p.Price);
         var recorded = 0;
         foreach (var day in days)
         {
+            // A failed download is not a suspended share: recording the day without its price could never be put right
+            var notDownloaded = instruments.Where(i => ids.Contains(i.Id) && !(lastDownloads.TryGetValue(i.Id, out var at) && at >= PricesFinalAt(day))).ToList();
+            if (notDownloaded.Count > 0)
+            {
+                _logger.LogWarning("The paper account waits: no successful download since the close of {Date:yyyy-MM-dd} for {Symbols}",
+                    day, string.Join(", ", notDownloaded.Select(i => i.Symbol)));
+                break;
+            }
+
             if (day > final.AddDays(-WaitDays) && shares.Values.Any(s => !s.HasPrice(day)))
             {
                 _logger.LogInformation("The paper account waits for every share's price for {Date:yyyy-MM-dd}", day);
@@ -136,6 +155,9 @@ public class PaperTrader
         return pakistan.Hour >= FinalPricesHour ? pakistan.Date : pakistan.Date.AddDays(-1);
     }
 
+    /// <summary>The moment (UTC) from which a day's closing prices are final.</summary>
+    private static DateTime PricesFinalAt(DateTime day) => Utc(day).AddHours(FinalPricesHour) - PakistanOffset;
+
     private Task<List<PriceDataPoint>> LoadAsync(int instrumentId, CancellationToken cancellationToken) =>
         PriceHistory.LoadDailyAsync(_prices, payouts: null, instrumentId, cancellationToken: cancellationToken);
 
@@ -147,12 +169,12 @@ public class PaperTrader
         private readonly Dictionary<DateTime, (decimal Close, bool Usable)> _closes = new();
         private readonly Dictionary<DateTime, PaperSignal> _signals = new();
 
-        public ShareHistory(List<PriceDataPoint> prices, IIndicatorCalculationService indicators)
+        public ShareHistory(List<PriceDataPoint> prices, IIndicatorCalculationService indicators, bool mayBuy)
         {
             for (int i = 0; i < prices.Count; i++)
             {
                 var move = i == 0 ? 1 : prices[i].Price / prices[i - 1].Price;
-                _closes[prices[i].DateTime.Date] = (prices[i].Price, move is >= StockSplitAdjuster.Down and <= StockSplitAdjuster.Up);
+                _closes[prices[i].DateTime.Date] = (prices[i].Price, !StockSplitAdjuster.IsJump(move));
             }
 
             var daily = SignalHistory.TechnicalScores(indicators, prices);
@@ -161,7 +183,7 @@ public class PaperTrader
             for (int i = 0; i < daily.Count; i++)
             {
                 var date = daily[i].Date.Date;
-                buySince = SignalRules.PositionForScaledScore(steady[i]) > 0 ? buySince ?? date : null;
+                buySince = mayBuy && SignalRules.PositionForScaledScore(steady[i]) > 0 ? buySince ?? date : null;
                 _signals[date] = new PaperSignal(steady[i], buySince);
             }
         }

@@ -136,6 +136,11 @@ export const glossary = {
     what: 'It buys a share when its steady signal says Buy, with at most a tenth of the account, and sells when the signal says Sell or the price closes 10% below what was paid. After such a loss it waits for a new Buy.',
     howToRead: 'Each decision is made at one day\'s close and carried out at the next day\'s, and money from a sale can be spent the day after. The rules were fixed before the account started and a recorded day is never changed.',
   },
+  paperValue: {
+    title: 'What the paper account is worth',
+    what: 'Each share\'s worth is the number of shares times its latest closing price. "Paid per share" is the buying price before costs. Cash includes money from sales that can be spent from the next day.',
+    howToRead: '"Worst fall" is the biggest drop from a high point to a later low point since the account started: the loss you would have had to sit through.',
+  },
   paperProfit: {
     title: 'Gain or loss',
     what: 'What a share has gained or lost since it was bought, after the cost of trading. For a sale, both the buying and the selling cost are taken off.',

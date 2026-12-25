@@ -11,7 +11,7 @@ const sections: { title: string; terms: GlossaryKey[] }[] = [
   { title: 'Trading and money flows', terms: ['volume', 'fundFlows', 'kmi30', 'rankingScore'] },
   { title: 'Chart lines and indicators', terms: ['sma20', 'bollinger', 'trend', 'rsi', 'macd'] },
   { title: 'Signals and trend', terms: ['strongerThanCash', 'longTermTrend', 'combinedSignal', 'signal', 'steadySignal', 'newsSignal', 'score'] },
-  { title: 'Track record and testing', terms: ['backtest', 'liveRecord', 'paperTrading', 'paperRules', 'goldenCross', 'monthlyTrend', 'annualReturn', 'tradingCost'] },
+  { title: 'Track record and testing', terms: ['backtest', 'liveRecord', 'paperTrading', 'paperRules', 'paperValue', 'paperProfit', 'goldenCross', 'monthlyTrend', 'annualReturn', 'tradingCost'] },
   { title: 'Mixing stocks, gold and cash', terms: ['portfolio', 'rebalance', 'trendFilter', 'sharpe'] },
   { title: 'News', terms: ['newsMood', 'newsEvents', 'confidence', 'background', 'bigMoves'] },
 ]

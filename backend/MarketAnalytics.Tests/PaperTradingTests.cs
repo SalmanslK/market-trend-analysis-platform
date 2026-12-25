@@ -1,12 +1,17 @@
+using MarketAnalytics.Api.Controllers;
+using MarketAnalytics.Application.DTOs;
 using MarketAnalytics.Application.Interfaces.Services;
 using MarketAnalytics.Application.Services;
 using MarketAnalytics.Domain.Entities;
 using MarketAnalytics.Domain.Enums;
+using MarketAnalytics.Domain.ValueObjects;
 using MarketAnalytics.Infrastructure.Data;
 using MarketAnalytics.Infrastructure.Repositories;
 using MarketAnalytics.Infrastructure.Updates;
 using MarketAnalytics.Worker;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MarketAnalytics.Tests;
@@ -209,8 +214,10 @@ public class PaperTradingTests
         account.Holdings.Add(holding);
         var before = account.Value;
 
-        PaperTradingEngine.Rescale(account, holding, 499, Day0.AddDays(1));
-        Assert.Equal(101, holding.Shares);
+        // A corrected price is not a split
+        PaperTradingEngine.Rescale(account, holding, 520, Day0.AddDays(1));
+        Assert.Equal((101, 500m), (holding.Shares, holding.LastPrice));
+        Assert.Empty(account.Trades);
 
         // 5 for 2: 252.5 shares, the half paid in cash
         PaperTradingEngine.Rescale(account, holding, 200, Day0.AddDays(1));
@@ -257,7 +264,9 @@ public class PaperTradingTests
             for (int day = 0; day <= History; day++) AddDay(day);
         }
 
-        public ApplicationDbContext Db() => new(_options);
+        public ApplicationDbContext Db(IInterceptor? interceptor = null) => new(interceptor is null
+            ? _options
+            : new DbContextOptionsBuilder<ApplicationDbContext>(_options).AddInterceptors(interceptor).Options);
         public static decimal Rising(int day) => 100 + day * 0.5m;
 
         /// <summary>A price for the index and every share: GHNI rises steadily, the others fall.</summary>
@@ -269,8 +278,18 @@ public class PaperTradingTests
             db.SaveChanges();
         }
 
-        public async Task<int> Run(int day)
+        public void LogDownloads(int day, string? failed = null)
         {
+            using var db = Db();
+            foreach (var i in db.Instruments.AsNoTracking().ToList())
+                db.DataUpdateLogs.Add(new DataUpdateLog { InstrumentId = i.Id, CreatedAt = Evening(day), Status = i.Symbol == failed ? UpdateStatus.Failed : UpdateStatus.Success });
+            db.SaveChanges();
+        }
+
+        /// <summary>Downloads (all of them successful unless one is named) and then the daily run.</summary>
+        public async Task<int> Run(int day, string? failed = null)
+        {
+            LogDownloads(day, failed);
             using var db = Db();
             return await Trader(db).RunAsync(Evening(day));
         }
@@ -333,6 +352,105 @@ public class PaperTradingTests
         Assert.Equal(0, await store.Run(History + 1));
         Assert.Equal(0, await store.Run(History + 2));
         Assert.Equal(1, await store.Run(History + 3));
+    }
+
+    [Fact]
+    public async Task Run_WaitsForAFailedDownloadHoweverLongThenCatchesUp()
+    {
+        var store = new Store();
+        await store.Run(History);
+        for (int day = History + 1; day <= History + 7; day++) store.AddDay(day, without: "GHNI");
+        Assert.Equal(0, await store.Run(History + 7, failed: "GHNI"));
+
+        using (var db = store.Db())
+        {
+            for (int day = History + 1; day <= History + 7; day++)
+                db.PricePoints.Add(new PricePoint { InstrumentId = 14, DateTime = Date(day), Price = Store.Rising(day) });
+            db.SaveChanges();
+        }
+        Assert.Equal(7, await store.Run(History + 7));
+        using var after = store.Db();
+        Assert.Equal(Date(History + 1), (await store.Trader(after).GetAsync()).Holdings.Single().BoughtOn);
+    }
+
+    [Fact]
+    public void ANewestPriceThatJumpedWaitsForTheNextDayToTellAGlitchFromASplit()
+    {
+        List<PriceDataPoint> Prices(params decimal[] values) => values.Select((v, i) => new PriceDataPoint(Day0.AddDays(i), v)).ToList();
+        decimal[] Stored(params decimal[] values) =>
+            StockSplitAdjuster.Adjust(StockSplitAdjuster.WithoutUnconfirmedJump(Prices(values))).Prices.Select(p => p.Price).ToArray();
+
+        Assert.Equal(new[] { 100m, 100, 100 }, Stored(100, 100, 100, 50));
+        Assert.Equal(new[] { 100m, 100, 100, 101 }, Stored(100, 100, 100, 50, 101));
+        Assert.Equal(new[] { 50m, 50, 50, 50, 51 }, Stored(100, 100, 100, 50, 51));
+        Assert.Equal(new[] { 100m, 100, 91 }, Stored(100, 100, 91));
+        // The glitch is still out when the price comes back a little higher than it was
+        Assert.Equal(new[] { 100m, 100, 100 }, Stored(100, 100, 100, 50, 107));
+    }
+
+    [Fact]
+    public async Task Run_StillSellsAShareTakenOffTheList()
+    {
+        var store = new Store();
+        await store.Run(History);
+        using (var db = store.Db())
+        {
+            db.Instruments.Add(new Instrument { Id = 50, Symbol = "OLD", Type = InstrumentType.Stock, IsActive = false });
+            for (int day = 0; day <= History + 2; day++)
+                db.PricePoints.Add(new PricePoint { InstrumentId = 50, DateTime = Date(day), Price = 500 - day });
+            var account = db.PaperAccounts.Include(a => a.Holdings).Single();
+            account.Holdings.Add(new PaperHolding { InstrumentId = 50, Shares = 10, Cost = 200, LastPrice = 200, LastDate = Date(History), BoughtOn = Date(History) });
+            db.SaveChanges();
+        }
+        store.AddDay(History + 1, without: "OLD");
+        store.AddDay(History + 2, without: "OLD");
+        await store.Run(History + 2);
+        using var after = store.Db();
+        Assert.Contains((await store.Trader(after).GetAsync()).Trades, t => t is { Symbol: "OLD", Side: PaperSide.Sell });
+    }
+
+    /// <summary>Lets another writer record first, then fails this save the way the unique index does.</summary>
+    private sealed class OvertakenOnce(Func<Task> other) : SaveChangesInterceptor
+    {
+        private bool _done;
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData e, InterceptionResult<int> result, CancellationToken ct = default)
+        {
+            if (_done) return result;
+            _done = true;
+            await other();
+            throw new DbUpdateException("duplicate key value violates unique constraint");
+        }
+    }
+
+    [Fact]
+    public async Task Run_OvertakenByAnotherWriterRecordsNothingTwice()
+    {
+        var store = new Store();
+        await store.Run(History);
+        store.AddDay(History + 1);
+        store.LogDownloads(History + 1);
+        using (var db = store.Db(new OvertakenOnce(() => store.Run(History + 1))))
+            Assert.Equal(0, await store.Trader(db).RunAsync(Evening(History + 1)));
+
+        using var after = store.Db();
+        Assert.Equal(2, after.Set<PaperDay>().Count());
+        Assert.Equal(1, after.Set<PaperTrade>().Count());
+        // The database refuses a second row for a day; the in-memory one used here doesn't enforce it
+        Assert.Contains(after.Model.FindEntityType(typeof(PaperDay))!.GetIndexes(),
+            i => i.IsUnique && i.Properties.Select(p => p.Name).SequenceEqual(new[] { "AccountId", "Date" }));
+    }
+
+    [Fact]
+    public async Task FeeEndpoint_RefusesABadCostAndAnAccountThatHasNotStarted()
+    {
+        var store = new Store();
+        using var db = store.Db();
+        var controller = new PaperTradingController(store.Trader(db));
+        Assert.IsType<BadRequestObjectResult>(await controller.SetFee(new PaperFeeDto { FeePercent = 5.1m }, default));
+        Assert.IsType<BadRequestObjectResult>(await controller.SetFee(new PaperFeeDto { FeePercent = -1 }, default));
+        Assert.IsType<NotFoundObjectResult>(await controller.SetFee(new PaperFeeDto { FeePercent = 1 }, default));
+        await store.Run(History);
+        Assert.IsType<NoContentResult>(await controller.SetFee(new PaperFeeDto { FeePercent = 1 }, default));
     }
 
     [Fact]

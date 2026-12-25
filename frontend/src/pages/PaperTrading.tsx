@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { paperTradingApi } from '../services/api/paperTradingApi'
 import { PaperTrading as PaperTradingData } from '../services/types/marketData'
-import { changeColor, COLORS, formatDate, formatNumber, formatPercent, SURFACE } from '../services/format'
+import { changeColor, COLORS, daysSince, formatDate, formatNumber, formatPercent, STALE_AFTER_DAYS, SURFACE } from '../services/format'
 import { DAYS_TO_JUDGE, paperTradingAnswer, REASON_TEXT, rupees } from '../services/paperTrading'
 import AnswerCard from '../components/help/AnswerCard'
 import InfoTip from '../components/help/InfoTip'
@@ -65,6 +65,10 @@ export default function PaperTrading() {
       )}
 
       {account?.started && (<>
+        <p style={emptyStyle}>
+          Worked out up to {formatDate(account.lastDate!)}.
+          {daysSince(account.lastDate!) > STALE_AFTER_DAYS && ' It is waiting for prices it could not download; it catches up by itself once every share has them.'}
+        </p>
         {answer && (
           <section aria-labelledby="paper-growth" style={cardStyle}>
             <h2 id="paper-growth" style={headingStyle}>The same money, two ways<InfoTip term="paperTrading" /></h2>
@@ -107,10 +111,10 @@ export default function PaperTrading() {
                   <tr>
                     <th style={{ ...headerStyle, textAlign: 'left' }}>Share</th>
                     <th style={headerStyle}>Gain or loss<InfoTip term="paperProfit" /></th>
-                    <th style={headerStyle}>Worth</th>
+                    <th style={headerStyle}>Worth<InfoTip term="paperValue" /></th>
                     <th style={headerStyle}>Shares</th>
-                    <th style={headerStyle}>Paid per share</th>
-                    <th style={headerStyle}>Price</th>
+                    <th style={headerStyle}>Paid per share<InfoTip term="paperValue" /></th>
+                    <th style={headerStyle}>Price<InfoTip term="price" /></th>
                     <th style={headerStyle}>Bought</th>
                   </tr>
                 </thead>
@@ -182,11 +186,12 @@ export default function PaperTrading() {
           <h2 id="paper-rules" style={headingStyle}>The rules it follows<InfoTip term="paperRules" /></h2>
           <ul style={{ paddingLeft: '20px', lineHeight: 1.6, fontSize: '15px', color: COLORS.text }}>
             <li>It looks only at the ten Shariah stocks this app follows: {account.symbols.join(', ')}.</li>
-            <li>It buys when a share's steady signal says Buy, with at most a tenth of the account, and never adds to a share it holds.</li>
+            <li>It buys when a share's steady signal says Buy, with at most a tenth of what the account is worth when it decides, and never adds to a share it holds.</li>
             <li>It sells when the signal says Sell, or when the price closes 10% or more below what was paid. After that loss it waits for a new Buy.</li>
             <li>It decides at one day's close and trades at the next day's close. Money from a sale can be spent the day after.</li>
             <li>The index line buys the KMI-30 on the account's first trading day, pays the same cost, and holds.</li>
             <li>Dividends are left out of both. Every trade is assumed to go through at the closing price; a real one might not.</li>
+            <li>Share splits and large bonus issues are allowed for. A small bonus issue (up to about 17%) looks like a fall in price and can cause a sale.</li>
             <li>A recorded day is never changed and the account can't be restarted, so a bad spell can't be hidden.</li>
           </ul>
         </section>

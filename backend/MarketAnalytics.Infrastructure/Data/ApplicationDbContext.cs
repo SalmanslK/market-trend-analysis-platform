@@ -22,6 +22,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<TradingVolume> TradingVolumes { get; set; }
     public DbSet<FundAssets> FundAssets { get; set; }
     public DbSet<DailyBrief> DailyBriefs { get; set; }
+    public DbSet<PaperAccount> PaperAccounts { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -23,7 +23,8 @@ function describeRefresh(r: RefreshResult, news: boolean): string {
   ].filter(Boolean)
   const problems = failed.length ? ` Could not update ${failed.map((i) => i.symbol).join(', ')}; the next check will try again.` : ''
   const record = r.signalRecordError ? " Today's signals could not be saved to the live record; the next check will try again." : ''
-  return `${parts.join('; ')}.${problems}${record}`
+  const paper = r.paperTradingError ? ' The paper account could not be updated; the next check will catch up.' : ''
+  return `${parts.join('; ')}.${problems}${record}${paper}`
 }
 
 /**

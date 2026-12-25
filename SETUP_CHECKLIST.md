@@ -158,6 +158,8 @@ Website: `cd frontend`, then `npm run lint`, `npm test` (Vitest) and `npm run bu
   latest news.
 - **Comparison**: % change of several instruments on one chart, plus a performance table
 - **Track Record**: how acting on the Buy/Sell signal and the long-term trend would have done against simply holding
+- **Paper Trading**: a pretend Rs 1,000,000 that follows the steady signal, against the same money held in the KMI-30:
+  value over time, what it holds, what it will trade next, every trade and why, and an adjustable trading cost
 - **My Holdings**: what you own (units, optional price paid and date, saved only in the browser) with its value, gain,
   payouts received since buying, combined signal and trend, the stocks/gold/cash split, and a link that tests that split on
   the Portfolio page
@@ -431,6 +433,19 @@ never written for an older date, so nothing is recorded with hindsight. Track Re
 readings by the move over the next 20 trading days from the next close, grouped by what the app said. Started
 9 Nov 2026; results appear after about a month and mean something after about a year.
 
+## Paper trading
+
+`PaperTrader` (tables `PaperAccounts`, `PaperHoldings`, `PaperOrders`, `PaperTrades`, `PaperDays`;
+`GET /api/paper-trading`, `PUT /api/paper-trading/fee`) keeps a pretend account that acts on the steady signal for the
+ten Shariah stocks. It runs after every price update, like the forward record, and opens by itself on the first update
+after installation. The rules, the reasons for them and the known limits are in
+[`docs/plans/paper-trading.md`](docs/plans/paper-trading.md); they were fixed before the account started.
+
+- A day is recorded once, from final prices (after 6 pm Pakistan time), and never changed. If the app was off, the
+  missed days are worked out in order, each from prices up to that day.
+- There is no restart button on purpose: restarting after a bad spell would flatter the record.
+- No real orders. A real broker would be another `ITradeBroker`; no public PSX broker API was found (December 2026).
+
 ## Shariah stocks and the Rankings page
 
 **Ranking** (`scripts/research/stock-rankings.cs`, criteria committed before running, Nov 14 2026): the 291
@@ -455,8 +470,12 @@ read. Changing the selection = edit the list + a migration.
 - **Splits and bonus issues** (`StockSplitAdjuster`): Sarmaaya gives share prices as traded, so a 5-for-1 split looks
   like -80%. A move below -15% or above +18% (beyond PSX's daily limits) counts as one when the trading days are at
   most 7 days apart, the price was at least Rs 20, and the price is steady (within 10% of the middle) for the 5 days
-  before and after; one-day spikes are removed first. For stocks the updater always fetches the full history and
+  before and after, or no other such move is among them and it is
+  a fall of more than 10% for each weekday it took (a split during a fast rise or fall); one-day spikes are removed first. For stocks the updater always fetches the full history and
   stores it adjusted, so a new split rescales everything once. Funds, indices, gold and the dollar are untouched.
+  A new jump is held back until five prices exist from it on, so the share's page stands still for four trading days
+  after a split; before that, a split and a few days of wrong prices look the same.
+- **An index's last stored day is read again** at each update, in case it was first read before the market closed.
 - Volume comes from the same price history. The overview shows them as a "Shariah stocks" group.
 - Company data pages ("SYS Technical Analysis - Systems Ltd") are excluded from news collection.
 

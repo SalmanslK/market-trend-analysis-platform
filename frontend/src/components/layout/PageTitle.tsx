@@ -10,6 +10,7 @@ const TITLES: Record<string, string> = {
   '/comparison': 'Compare',
   '/rankings': 'Stock Rankings',
   '/track-record': 'Track Record',
+  '/paper-trading': 'Paper Trading',
   '/guide': 'Guide',
   '/settings': 'Settings',
 }

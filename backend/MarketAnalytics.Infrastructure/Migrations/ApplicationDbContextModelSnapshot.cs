@@ -541,6 +541,218 @@ namespace MarketAnalytics.Infrastructure.Migrations
                     b.ToTable("NewsArticles", (string)null);
                 });
 
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperAccount", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("BenchmarkBought")
+                        .HasColumnType("boolean");
+
+                    b.Property<decimal>("BenchmarkPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal>("BenchmarkValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("Cash")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("FeePercent")
+                        .HasPrecision(6, 3)
+                        .HasColumnType("numeric(6,3)");
+
+                    b.Property<DateTime?>("LastDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("StartCash")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime>("StartDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Unsettled")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PaperAccounts", (string)null);
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperDay", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("BenchmarkValue")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Value")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId", "Date")
+                        .IsUnique();
+
+                    b.ToTable("PaperDays", (string)null);
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperHolding", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("BoughtOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("BuyFee")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<decimal>("Cost")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("InstrumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("LastDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("LastPrice")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<int>("Shares")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstrumentId");
+
+                    b.HasIndex("AccountId", "InstrumentId")
+                        .IsUnique();
+
+                    b.ToTable("PaperHoldings", (string)null);
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperOrder", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Budget")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<DateTime>("DecidedOn")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("InstrumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("Rank")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("InstrumentId");
+
+                    b.ToTable("PaperOrders", (string)null);
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperTrade", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("AccountId")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("Date")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("Fee")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<int>("InstrumentId")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("Price")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)");
+
+                    b.Property<decimal?>("Profit")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<int>("Shares")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("Side")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AccountId");
+
+                    b.HasIndex("InstrumentId");
+
+                    b.ToTable("PaperTrades", (string)null);
+                });
+
             modelBuilder.Entity("MarketAnalytics.Domain.Entities.PricePoint", b =>
                 {
                     b.Property<int>("Id")
@@ -704,6 +916,66 @@ namespace MarketAnalytics.Infrastructure.Migrations
                     b.Navigation("Instrument");
                 });
 
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperDay", b =>
+                {
+                    b.HasOne("MarketAnalytics.Domain.Entities.PaperAccount", null)
+                        .WithMany("Days")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperHolding", b =>
+                {
+                    b.HasOne("MarketAnalytics.Domain.Entities.PaperAccount", null)
+                        .WithMany("Holdings")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketAnalytics.Domain.Entities.Instrument", "Instrument")
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Instrument");
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperOrder", b =>
+                {
+                    b.HasOne("MarketAnalytics.Domain.Entities.PaperAccount", null)
+                        .WithMany("Orders")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketAnalytics.Domain.Entities.Instrument", "Instrument")
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Instrument");
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperTrade", b =>
+                {
+                    b.HasOne("MarketAnalytics.Domain.Entities.PaperAccount", null)
+                        .WithMany("Trades")
+                        .HasForeignKey("AccountId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("MarketAnalytics.Domain.Entities.Instrument", "Instrument")
+                        .WithMany()
+                        .HasForeignKey("InstrumentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Instrument");
+                });
+
             modelBuilder.Entity("MarketAnalytics.Domain.Entities.PricePoint", b =>
                 {
                     b.HasOne("MarketAnalytics.Domain.Entities.Instrument", "Instrument")
@@ -742,6 +1014,17 @@ namespace MarketAnalytics.Infrastructure.Migrations
                     b.Navigation("PricePoints");
 
                     b.Navigation("UpdateLogs");
+                });
+
+            modelBuilder.Entity("MarketAnalytics.Domain.Entities.PaperAccount", b =>
+                {
+                    b.Navigation("Days");
+
+                    b.Navigation("Holdings");
+
+                    b.Navigation("Orders");
+
+                    b.Navigation("Trades");
                 });
 #pragma warning restore 612, 618
         }

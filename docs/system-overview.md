@@ -29,6 +29,8 @@ term the website shows has its plain-language explanation in `frontend/src/servi
 - **Track Record** — how acting on the signals or the trend would have done against simply holding (backtests).
 - **Live record** — each day's signals saved going forward (`SignalSnapshots`) and scored later, so they are judged
   without hindsight.
+- **Paper trading** — a pretend account that acts on the steady signal from the day it opened, against holding the
+  KMI-30 ([plan](plans/paper-trading.md)). No real orders.
 - **Market brief** — a one-page plain-words summary, written on request from the app's own figures.
 
 ## Users and roles

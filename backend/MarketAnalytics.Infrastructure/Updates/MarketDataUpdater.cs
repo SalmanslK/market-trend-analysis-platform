@@ -13,7 +13,7 @@ namespace MarketAnalytics.Infrastructure.Updates;
 public record InstrumentUpdateResult(string Symbol, int NewPrices, DateTime? LatestDate, int NewPayouts, string? Error);
 
 /// <summary>
-/// Fetches new prices and fund payouts for every active instrument. Used by the Worker on its schedule and by the
+/// Fetches new prices and fund payouts for every active instrument, and for shares the paper account holds. Used by the Worker on its schedule and by the
 /// API when someone asks for a refresh, so both update the data the same way.
 /// Matches Python logic: update_instrument_data() - fetches incremental data for each instrument.
 /// </summary>
@@ -43,13 +43,14 @@ public class MarketDataUpdater
     {
         _logger.LogInformation("Starting data update for all instruments");
 
-        var activeInstruments = await _dbContext.Instruments
-            .Where(i => i.IsActive)
+        // A share taken off the list is still followed while the paper account holds it, so that it can be sold
+        var instruments = await _dbContext.Instruments
+            .Where(i => i.IsActive || _dbContext.Set<PaperHolding>().Any(h => h.InstrumentId == i.Id))
             .OrderBy(i => i.Symbol)
             .ToListAsync(cancellationToken);
 
         var results = new List<InstrumentUpdateResult>();
-        foreach (var instrument in activeInstruments)
+        foreach (var instrument in instruments)
         {
             int newPrices = 0;
             DateTime? latest = null;
@@ -134,9 +135,21 @@ public class MarketDataUpdater
         // adjusted history is stored again (the source gives prices as traded)
         var isStock = instrument.Type == InstrumentType.Stock;
         var url = latestDate == null || isStock ? FullHistoryUrl(instrument.DataSourceUrl) : instrument.DataSourceUrl;
-        var newDataList = (await fetcher.FetchHistoricalDataAsync(url, instrument.Symbol, isStock ? null : latestDate)).ToList();
+        // An index's last stored day is read again, in case it was first stored before the market closed
+        var since = isStock ? null : instrument.Type == InstrumentType.StockIndex ? latestDate?.AddDays(-1) : latestDate;
+        var newDataList = (await fetcher.FetchHistoricalDataAsync(url, instrument.Symbol, since)).ToList();
         if (isStock)
-            newDataList = StockSplitAdjuster.Adjust(newDataList).Prices;
+        {
+            var confirmed = StockSplitAdjuster.WithoutUnconfirmedJump(newDataList);
+            if (confirmed.Count > 0 && newDataList.Where(p => p.Price > 0).Max(p => p.DateTime) > confirmed[^1].DateTime)
+            {
+                // A day held back may be stored already, from a price read before its close
+                var heldBack = confirmed[^1].DateTime;
+                _dbContext.PricePoints.RemoveRange(await _dbContext.PricePoints
+                    .Where(p => p.InstrumentId == instrument.Id && p.DateTime > heldBack).ToListAsync(cancellationToken));
+            }
+            newDataList = StockSplitAdjuster.Adjust(confirmed).Prices;
+        }
 
         if (newDataList.Count == 0)
         {

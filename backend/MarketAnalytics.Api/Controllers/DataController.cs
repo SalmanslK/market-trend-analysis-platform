@@ -17,13 +17,15 @@ public class DataController : ControllerBase
     private readonly MarketDataUpdater _marketDataUpdater;
     private readonly NewsUpdater _newsUpdater;
     private readonly SignalRecorder _signalRecorder;
+    private readonly PaperTrader _paperTrader;
     private readonly ILogger<DataController> _logger;
 
-    public DataController(MarketDataUpdater marketDataUpdater, NewsUpdater newsUpdater, SignalRecorder signalRecorder, ILogger<DataController> logger)
+    public DataController(MarketDataUpdater marketDataUpdater, NewsUpdater newsUpdater, SignalRecorder signalRecorder, PaperTrader paperTrader, ILogger<DataController> logger)
     {
         _marketDataUpdater = marketDataUpdater;
         _newsUpdater = newsUpdater;
         _signalRecorder = signalRecorder;
+        _paperTrader = paperTrader;
         _logger = logger;
     }
 
@@ -66,6 +68,17 @@ public class DataController : ControllerBase
                 signalRecordError = ex.Message;
             }
 
+            string? paperTradingError = null;
+            try
+            {
+                await _paperTrader.RunAsync(cancellationToken: cancellationToken);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                _logger.LogError(ex, "Updating the paper account failed");
+                paperTradingError = ex.Message;
+            }
+
             return Ok(new RefreshResultDto
             {
                 StartedAt = started,
@@ -81,6 +94,7 @@ public class DataController : ControllerBase
                 NewStories = news?.Added ?? 0,
                 NewsError = newsError,
                 SignalRecordError = signalRecordError,
+                PaperTradingError = paperTradingError,
             });
         }
         finally
@@ -100,6 +114,8 @@ public class RefreshResultDto
     public string? NewsError { get; set; }
     /// <summary>Set when today's signals could not be saved to the live record; prices are still updated.</summary>
     public string? SignalRecordError { get; set; }
+    /// <summary>Set when the paper account could not be brought up to date; the next update catches up.</summary>
+    public string? PaperTradingError { get; set; }
 }
 
 public class InstrumentRefreshDto

@@ -433,3 +433,55 @@ export interface SignalAlert {
   /** The combined signal turned to Buy or Sell, or the trend changed */
   important: boolean;
 }
+
+export type PaperReason = 'SignalBuy' | 'SignalSell' | 'StopLoss' | 'Split';
+
+export interface PaperHolding {
+  symbol: string;
+  name: string;
+  shares: number;
+  cost: number;
+  boughtOn: string;
+  price: number;
+  priceDate: string;
+  value: number;
+  profit: number;
+  profitPercent: number;
+}
+
+export interface PaperTrade {
+  date: string;
+  symbol: string;
+  side: 'Buy' | 'Sell' | 'Split';
+  reason: PaperReason;
+  shares: number;
+  price: number;
+  fee: number;
+  profit?: number | null;
+}
+
+/** The paper account as of its last trading day. Money is in rupees, changes and falls in percent. */
+export interface PaperTrading {
+  started: boolean;
+  startDate?: string;
+  lastDate?: string;
+  startCash: number;
+  feePercent: number;
+  maxFeePercent: number;
+  value: number;
+  cash: number;
+  unsettled: number;
+  change: number;
+  benchmarkValue: number;
+  benchmarkChange: number;
+  worstFall: number;
+  benchmarkWorstFall: number;
+  feesPaid: number;
+  completedSales: number;
+  profitableSales: number;
+  symbols: string[];
+  holdings: PaperHolding[];
+  orders: { symbol: string; side: 'Buy' | 'Sell'; reason: PaperReason; decidedOn: string }[];
+  trades: PaperTrade[];
+  days: { date: string; value: number; benchmarkValue: number }[];
+}

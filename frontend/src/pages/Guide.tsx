@@ -11,7 +11,7 @@ const sections: { title: string; terms: GlossaryKey[] }[] = [
   { title: 'Trading and money flows', terms: ['volume', 'fundFlows', 'kmi30', 'rankingScore'] },
   { title: 'Chart lines and indicators', terms: ['sma20', 'bollinger', 'trend', 'rsi', 'macd'] },
   { title: 'Signals and trend', terms: ['strongerThanCash', 'longTermTrend', 'combinedSignal', 'signal', 'steadySignal', 'newsSignal', 'score'] },
-  { title: 'Track record and testing', terms: ['backtest', 'liveRecord', 'goldenCross', 'monthlyTrend', 'annualReturn', 'tradingCost'] },
+  { title: 'Track record and testing', terms: ['backtest', 'liveRecord', 'paperTrading', 'paperRules', 'paperValue', 'paperProfit', 'goldenCross', 'monthlyTrend', 'annualReturn', 'tradingCost'] },
   { title: 'Mixing stocks, gold and cash', terms: ['portfolio', 'rebalance', 'trendFilter', 'sharpe'] },
   { title: 'News', terms: ['newsMood', 'newsEvents', 'confidence', 'background', 'bigMoves'] },
 ]
@@ -28,6 +28,7 @@ const QUICK_ANSWERS = (news: boolean): [string, string][] => [
   ['Why do the signal and the long-term trend disagree?', 'They look at different periods. The signal reacts within weeks; the trend only turns when the 50-day average crosses the 200-day one, which takes months. After a sharp turn, they disagree for a while.'],
   ['What does "stronger than cash" mean?', 'Once a month the app checks whether an instrument earned more than the Meezan Cash Fund over the past 12 months. Staying invested only while it did was the one rule that passed a fair test written down in advance: on Meezan Islamic Fund since 2006 it earned about the same as holding, with the worst fall cut from about -60% to -25%. It switches about once a year. It was tested on stocks only.'],
   ['Should I just follow the signals?', 'In testing, simply holding usually earned more; the signals mainly helped avoid big falls. See Track Record for the numbers, and use the signals as a warning light rather than a reason to trade often.'],
+  ['What is Paper Trading?', 'Pretend money that follows the steady signal on the ten Shariah stocks, from the day it started, against holding the KMI-30. It shows what acting on the signal really does, costs included, without risking a rupee.'],
   ['How do I follow my own investments?', 'Open My Holdings and add what you own. It shows the value, gain and payouts. Your list is saved only in this browser; nothing is sent anywhere.'],
   ...(news ? [['What does the news signal add?', 'It reads the tone of the last 7 days of headlines about an instrument. The combined signal says Buy or Sell only when news and the technical signal agree.'] as [string, string]] : []),
   ['Is this financial advice?', 'No. The app describes what prices have done. Think about your own goals, how long you invest for and how big a fall you could live with.'],

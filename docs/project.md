@@ -39,6 +39,7 @@ below. A plan's Tasks section is the feature's task list.
 | [My Holdings](plans/my-holdings.md#9-tasks) | 2 of 2 built | — | — |
 | [News, news mood and the combined signal](plans/news-and-combined-signal.md#9-tasks) | 5 of 5 built | — | — |
 | [Overview tabs and answer cache](plans/overview-and-answer-cache.md#9-tasks) | 2 of 2 built | — | — |
+| [Paper trading](plans/paper-trading.md#9-tasks) | 0 of 4 built | 1. Engine, broker interface and the paper broker | — |
 | [Phone brief](plans/phone-brief.md#9-tasks) | 3 of 3 built | — | — |
 | [Plain-language summaries and the Guide](plans/plain-language-and-guide.md#9-tasks) | 3 of 3 built | — | — |
 | [Portfolio mixes](plans/portfolio-mixes.md#9-tasks) | 3 of 3 built | — | — |
@@ -58,6 +59,10 @@ below. A plan's Tasks section is the feature's task list.
 | Plan | # | Task | Role | Status | Jira |
 |---|---|---|---|---|---|
 | [Live record](plans/live-record.md#9-tasks) | 3 | First results shown, after 20 trading days of saved signals | BE | In progress | — |
+| [Paper trading](plans/paper-trading.md#9-tasks) | 1 | Engine, broker interface and the paper broker | BE | In progress | — |
+| [Paper trading](plans/paper-trading.md#9-tasks) | 2 | Tables, migration and the daily run after each price update | BE | In progress | — |
+| [Paper trading](plans/paper-trading.md#9-tasks) | 3 | API endpoints | BE | In progress | — |
+| [Paper trading](plans/paper-trading.md#9-tasks) | 4 | Paper Trading page, tips and Guide entries | BE | In progress | — |
 | [Live record](plans/live-record.md#9-tasks) | 4 | Judge the record, and rerun the signal research on prices after November 2026 | BE | Not started | — |
 <!-- open-tasks:end -->
 
@@ -144,6 +149,12 @@ no FE guides, and one developer owns everything.
 | Feature | Plan | FE guide | Status | Owner | Depends on |
 |---|---|---|---|---|---|
 | Live record: each day's signals saved forward, scored after 20 trading days, then judged after a year | [live-record](plans/live-record.md) | — | `In progress` | Developer | Signals, stronger than cash |
+
+#### Phase 7 — Paper trading · `In progress`
+
+| Feature | Plan | FE guide | Status | Owner | Depends on |
+|---|---|---|---|---|---|
+| Pretend account following the steady signal, against holding the KMI-30 | [paper-trading](plans/paper-trading.md) | — | `In progress` | Developer | Steady signal, Shariah stocks, Live record |
 
 ### Dependency map
 
